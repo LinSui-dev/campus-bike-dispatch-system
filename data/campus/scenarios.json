@@ -882,5 +882,2294 @@
         ]
       }
     ]
+  },
+  {
+    "id": "campus-class-day",
+    "name": "全天上课日",
+    "start_minute": 420,
+    "duration_min": 930,
+    "description": "课表合成需求 07:00?22:30",
+    "is_preset": true,
+    "od_demands": [
+      {
+        "origin_id": "E01",
+        "destination_id": "E04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.144
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.144
+          },
+          {
+            "start_min": 190,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.304
+          },
+          {
+            "start_min": 430,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.1728
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.108
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E01",
+        "destination_id": "M16",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.06
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.06
+          },
+          {
+            "start_min": 190,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.128
+          },
+          {
+            "start_min": 430,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.0672
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.042
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E03",
+        "destination_id": "E01",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.2
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E03",
+        "destination_id": "E04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 190,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.272
+          },
+          {
+            "start_min": 430,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.1344
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.084
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E03",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.015
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.015
+          },
+          {
+            "start_min": 190,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E03",
+        "destination_id": "M10",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 190,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.0576
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.036
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E03",
+        "destination_id": "M18",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.112
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E04",
+        "destination_id": "E01",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.168
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.292
+          },
+          {
+            "start_min": 310,
+            "end_min": 380,
+            "multiplier": 0.18
+          },
+          {
+            "start_min": 380,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.112
+          },
+          {
+            "start_min": 430,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.144
+          },
+          {
+            "start_min": 560,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.2833333333
+          },
+          {
+            "start_min": 700,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.232
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.16
+          }
+        ]
+      },
+      {
+        "origin_id": "E04",
+        "destination_id": "E03",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.144
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 430,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.196
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.136
+          }
+        ]
+      },
+      {
+        "origin_id": "E04",
+        "destination_id": "M02",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.025
+          },
+          {
+            "start_min": 380,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "E04",
+        "destination_id": "M04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.072
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 430,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.056
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.084
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.056
+          }
+        ]
+      },
+      {
+        "origin_id": "E04",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.03
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.02
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.02
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M02",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.0432
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.027
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M02",
+        "destination_id": "M13",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.1152
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.072
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M02",
+        "destination_id": "M16",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.06
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "E04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.054
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.054
+          },
+          {
+            "start_min": 190,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.112
+          },
+          {
+            "start_min": 430,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.0576
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.036
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M02",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.08
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.15
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.024
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.024
+          },
+          {
+            "start_min": 190,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M08",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.102
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.102
+          },
+          {
+            "start_min": 190,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.192
+          },
+          {
+            "start_min": 430,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.1056
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.066
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M10",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.108
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.108
+          },
+          {
+            "start_min": 190,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.224
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M13",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 190,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.24
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M16",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 190,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M18",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 30,
+            "multiplier": 0
+          },
+          {
+            "start_min": 30,
+            "end_min": 60,
+            "multiplier": 0.066
+          },
+          {
+            "start_min": 60,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.066
+          },
+          {
+            "start_min": 190,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M04",
+        "destination_id": "M21",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.05
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.1166666667
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M06",
+        "destination_id": "E03",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.028
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.028
+          }
+        ]
+      },
+      {
+        "origin_id": "M06",
+        "destination_id": "M02",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.04
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.0666666667
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M06",
+        "destination_id": "M04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.052
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.052
+          }
+        ]
+      },
+      {
+        "origin_id": "M06",
+        "destination_id": "M18",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.056
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M06",
+        "destination_id": "M21",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.04
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.0666666667
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M08",
+        "destination_id": "M02",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.08
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.15
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M08",
+        "destination_id": "M04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.144
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 430,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.16
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.112
+          }
+        ]
+      },
+      {
+        "origin_id": "M08",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.032
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.032
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M08",
+        "destination_id": "M10",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.064
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.032
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M08",
+        "destination_id": "M16",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.112
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M10",
+        "destination_id": "E03",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.084
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.056
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.056
+          },
+          {
+            "start_min": 430,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.064
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.064
+          }
+        ]
+      },
+      {
+        "origin_id": "M10",
+        "destination_id": "M04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.18
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.12
+          }
+        ]
+      },
+      {
+        "origin_id": "M10",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.064
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M10",
+        "destination_id": "M16",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.08
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.08
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M10",
+        "destination_id": "M21",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.2
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M13",
+        "destination_id": "M02",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.2
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M13",
+        "destination_id": "M04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.18
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 430,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.136
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.212
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.144
+          }
+        ]
+      },
+      {
+        "origin_id": "M13",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.032
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.032
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M13",
+        "destination_id": "M08",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.08
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.08
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M13",
+        "destination_id": "M10",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 405,
+            "multiplier": 0
+          },
+          {
+            "start_min": 405,
+            "end_min": 430,
+            "multiplier": 0.128
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M13",
+        "destination_id": "M16",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.072
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.036
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M16",
+        "destination_id": "E01",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.072
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.048
+          },
+          {
+            "start_min": 430,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.072
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.108
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.072
+          }
+        ]
+      },
+      {
+        "origin_id": "M16",
+        "destination_id": "M02",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.12
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.1666666667
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M16",
+        "destination_id": "M04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.144
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 430,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.128
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.128
+          }
+        ]
+      },
+      {
+        "origin_id": "M16",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.036
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.018
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M18",
+        "destination_id": "E03",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.064
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.032
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M18",
+        "destination_id": "M04",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.08
+          },
+          {
+            "start_min": 840,
+            "end_min": 890,
+            "multiplier": 0
+          },
+          {
+            "start_min": 890,
+            "end_min": 930,
+            "multiplier": 0.08
+          }
+        ]
+      },
+      {
+        "origin_id": "M18",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 540,
+            "multiplier": 0
+          },
+          {
+            "start_min": 540,
+            "end_min": 560,
+            "multiplier": 0.032
+          },
+          {
+            "start_min": 560,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.016
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M18",
+        "destination_id": "M10",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 170,
+            "multiplier": 0
+          },
+          {
+            "start_min": 170,
+            "end_min": 190,
+            "multiplier": 0.084
+          },
+          {
+            "start_min": 190,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 310,
+            "multiplier": 0.056
+          },
+          {
+            "start_min": 310,
+            "end_min": 420,
+            "multiplier": 0
+          },
+          {
+            "start_min": 420,
+            "end_min": 430,
+            "multiplier": 0.056
+          },
+          {
+            "start_min": 430,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M18",
+        "destination_id": "M21",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 300,
+            "multiplier": 0
+          },
+          {
+            "start_min": 300,
+            "end_min": 380,
+            "multiplier": 0.09
+          },
+          {
+            "start_min": 380,
+            "end_min": 670,
+            "multiplier": 0
+          },
+          {
+            "start_min": 670,
+            "end_min": 700,
+            "multiplier": 0.1666666667
+          },
+          {
+            "start_min": 700,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M21",
+        "destination_id": "M06",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.0336
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.021
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M21",
+        "destination_id": "M10",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.1248
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.078
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      },
+      {
+        "origin_id": "M21",
+        "destination_id": "M18",
+        "rate_per_min": 1,
+        "periods": [
+          {
+            "start_min": 0,
+            "end_min": 695,
+            "multiplier": 0
+          },
+          {
+            "start_min": 695,
+            "end_min": 720,
+            "multiplier": 0.096
+          },
+          {
+            "start_min": 720,
+            "end_min": 830,
+            "multiplier": 0
+          },
+          {
+            "start_min": 830,
+            "end_min": 840,
+            "multiplier": 0.06
+          },
+          {
+            "start_min": 840,
+            "end_min": 930,
+            "multiplier": 0
+          }
+        ]
+      }
+    ]
   }
 ]

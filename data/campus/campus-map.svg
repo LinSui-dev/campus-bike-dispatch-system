@@ -253,7 +253,6 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
 <g data-name="主校区南门" transform="translate(733 792) rotate(-14)"><path d="M-24 8V-1Q-24-22 0-24Q24-22 24-1V8H18V0Q18-14 0-15Q-18-14-18 0V8Z" fill="#ae6058" stroke="#743e39" stroke-width="2"/><path d="M-23-7Q0-30 23-7" fill="none" stroke="#e6a49a" stroke-width="2"/></g>
 <g id="century-clock" transform="translate(780 609)"><title>世纪钟</title><circle r="5" fill="#c0a078" stroke="#786346"/><path d="M0 -3V0L2 1" stroke="#604b36" fill="none"/></g><g id="south-gate-emblem" transform="translate(700 631)"><title>校徽装饰</title><circle r="12" fill="#ede8d7" stroke="#a78e66" stroke-width="2"/><circle r="8" fill="#8d4540"/><path d="M-4 2H4M-3-1L0-4 3-1M0-4V4" fill="none" stroke="#fff3d8"/></g>
 </g><g id="map-labels">
-<text class="district" x="403" y="120">北京交通大学 · 双校区 2.5D 底图</text>
 <text class="district" x="789" y="179">家属区</text>
 <text class="district" x="1458" y="178">学苑公寓</text>
 <text class="district" x="1217" y="722">主校区</text>
@@ -271,6 +270,4 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
 <text class="place" x="931" y="488">芳华园</text>
 <text class="place" x="821" y="434">明湖</text>
 <text class="district" x="1452" y="1015">北</text>
-<text class="note" x="381" y="1115">青绿色线 · 唯一跨校区路线（走法已确认，长度待核验）</text>
-<text class="note" x="381" y="1139">依据校方手绘图及 © OpenStreetMap contributors 概化。</text>
 <path d="M1460 1068 1451 1031m-5 12 5-12 10 8" fill="none" stroke="#34584b" stroke-width="3"/></g></svg>

@@ -1,0 +1,98 @@
+{
+  "time_unit": "minute_of_day",
+  "synthetic": true,
+  "weights": {
+    "morning": [
+      [
+        450,
+        480,
+        6
+      ],
+      [
+        590,
+        610,
+        4
+      ]
+    ],
+    "morning-dismissal": [
+      [
+        590,
+        610,
+        6
+      ],
+      [
+        720,
+        730,
+        2
+      ],
+      [
+        840,
+        850,
+        2
+      ]
+    ],
+    "lunch": [
+      [
+        720,
+        800,
+        1
+      ]
+    ],
+    "afternoon-class": [
+      [
+        825,
+        850,
+        1
+      ]
+    ],
+    "afternoon-dismissal": [
+      [
+        960,
+        980,
+        8
+      ],
+      [
+        1250,
+        1260,
+        2
+      ]
+    ],
+    "dinner": [
+      [
+        1090,
+        1120,
+        1
+      ]
+    ],
+    "evening-class": [
+      [
+        1115,
+        1140,
+        8
+      ],
+      [
+        1250,
+        1260,
+        2
+      ]
+    ],
+    "evening": [
+      [
+        1250,
+        1260,
+        2
+      ],
+      [
+        1310,
+        1350,
+        8
+      ]
+    ]
+  },
+  "window_columns": [
+    "start_minute",
+    "end_minute",
+    "relative_weight"
+  ],
+  "expected_requests": 400.65
+}

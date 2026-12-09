@@ -1,0 +1,90 @@
+{
+  "status": "draft_for_E",
+  "time_unit": "minute_of_day",
+  "activity": {
+    "id": "stadium-event",
+    "incoming": {
+      "window": [
+        1040,
+        1080
+      ],
+      "od": [
+        [
+          "M04",
+          "M01",
+          0.4
+        ],
+        [
+          "E01",
+          "M01",
+          0.2
+        ]
+      ]
+    },
+    "outgoing": {
+      "window": [
+        1200,
+        1230
+      ],
+      "od": [
+        [
+          "M01",
+          "M04",
+          0.5
+        ],
+        [
+          "M01",
+          "E01",
+          0.25
+        ]
+      ]
+    },
+    "od_columns": [
+      "origin_id",
+      "destination_id",
+      "additional_rate_per_min"
+    ]
+  },
+  "exam_week": {
+    "base_scenario_id": "campus-class-day",
+    "class_window_multiplier": 0.7,
+    "additional_od": {
+      "window": [
+        1140,
+        1260
+      ],
+      "od": [
+        [
+          "M04",
+          "M13",
+          0.15
+        ],
+        [
+          "E01",
+          "E04",
+          0.15
+        ]
+      ],
+      "od_columns": [
+        "origin_id",
+        "destination_id",
+        "additional_rate_per_min"
+      ]
+    }
+  },
+  "roadwork": {
+    "window": [
+      960,
+      990
+    ],
+    "closed_edge_ids": [
+      "E133",
+      "E134",
+      "E135",
+      "E136",
+      "E137",
+      "E138"
+    ],
+    "expected": "cross-campus route unavailable during closure"
+  }
+}
