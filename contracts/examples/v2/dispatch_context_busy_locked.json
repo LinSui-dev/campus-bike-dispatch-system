@@ -1,0 +1,113 @@
+{
+  "fixture": "dispatch_context_busy_locked",
+  "note": "B 独立调用 plan_routes 的上下文：events 为 B 自己的可见性格式；含锁定停靠点、已有载货和已承诺取送。集成路径中 A 只传空闲空车，因此 locked_stop 主要用于重规划/独立测试。注意：B 的 fleet[].load 是锁定停靠点完成后的载量（本例 dropoff 6 完成后为 0），不是 A 当前快照中的车上载量。",
+  "context": {
+    "state": {
+      "contract_version": "unfrozen-v2",
+      "draft_schema": "a-v2-internal-1",
+      "seq": 35,
+      "sim_time_sec": 1200,
+      "duration_sec": 55800,
+      "status": "running",
+      "stations": [
+        {"id": "M04", "capacity": 50, "stock": 8, "reserved_inbound": 0, "active": true},
+        {"id": "M13", "capacity": 60, "stock": 55, "reserved_inbound": 0, "active": true},
+        {"id": "M16", "capacity": 60, "stock": 6, "reserved_inbound": 0, "active": true},
+        {"id": "E01", "capacity": 40, "stock": 38, "reserved_inbound": 0, "active": true}
+      ],
+      "rides": [],
+      "waiting": [],
+      "tasks": [],
+      "fleet": {
+        "vehicles": [
+          {"id": "vehicle-001", "capacity": 20, "station_id": "M04", "cargo": 6,
+           "status": "unloading", "route_id": "route-locked", "stop_index": 0, "revision": 2,
+           "leg": null, "due_sec": 1230, "blocked_reason": null, "service_target": 6},
+          {"id": "vehicle-002", "capacity": 20, "station_id": "M13", "cargo": 0,
+           "status": "idle", "route_id": null, "stop_index": 0, "revision": 1,
+           "leg": null, "due_sec": null, "blocked_reason": null, "service_target": 0}
+        ],
+        "routes": [
+          {"id": "route-locked", "vehicle_id": "vehicle-001", "status": "active",
+           "queued_sec": 0, "started_sec": 1140, "ended_sec": null,
+           "stops": [
+             {"station_id": "M04", "action": "dropoff", "quantity": 6,
+              "estimated_arrival_sec": 1200, "actual_quantity": 0, "status": "servicing",
+              "arrival_sec": 1200, "arrival_delay_sec": 0, "completed_sec": null}
+           ]}
+        ],
+        "queue": [],
+        "planning_claims": {"pickup": {"M16": 4}, "dropoff": {"M13": 2}},
+        "metrics": {"picked_quantity": 4, "delivered_quantity": 0, "bike_m": 0.0,
+                    "empty_distance_m": 0.0, "loaded_distance_m": 0.0,
+                    "busy_vehicle_sec": 60, "blocked_vehicle_sec": 0,
+                    "queue_wait_sec": 0, "completed_routes": 0}
+      },
+      "events": [
+        {"id": "ev-activity-1", "kind": "activity", "visibility": "announced",
+         "announced_sec": 900, "start_sec": 3600, "end_sec": 7200,
+         "od_demands": [
+           {"origin_id": "M04", "destination_id": "M13", "rate_per_min": 0.5,
+            "periods": [{"start_min": 0, "end_min": 60, "multiplier": 2.0}]}
+         ],
+         "closed_edge_ids": []},
+        {"id": "ev-closure-1", "kind": "road_closure", "visibility": "sudden",
+         "announced_sec": null, "start_sec": 1800, "end_sec": 5400,
+         "od_demands": [], "closed_edge_ids": ["E036"]}
+      ]
+    },
+    "scenario": {
+      "id": "fixture-scenario-busy",
+      "name": "fixture scenario busy",
+      "start_minute": 420,
+      "duration_min": 120,
+      "description": "E fixture",
+      "is_preset": false,
+      "od_demands": [
+        {"origin_id": "M04", "destination_id": "M13", "rate_per_min": 1,
+         "periods": [{"start_min": 0, "end_min": 120, "multiplier": 0.5}]},
+        {"origin_id": "M13", "destination_id": "M16", "rate_per_min": 1,
+         "periods": [{"start_min": 0, "end_min": 120, "multiplier": 0.4}]}
+      ]
+    },
+    "params": {
+      "duration_min": 930,
+      "step_sec": 60,
+      "ride_speed_kmh": 12,
+      "dispatch_speed_kmh": 10,
+      "speed": 60,
+      "horizon_min": 30,
+      "safety_stock": 5,
+      "max_dispatch": 20,
+      "handling_sec_per_bike": 6,
+      "route_method": "nearest_neighbor"
+    },
+    "fleet": [
+      {"id": "vehicle-001", "capacity": 20, "station_id": "M04", "available_sec": 1260,
+       "load": 0, "locked_stop": {"station_id": "M04", "action": "dropoff",
+                                  "quantity": 6, "eta_sec": 1200}},
+      {"id": "vehicle-002", "capacity": 20, "station_id": "M13", "available_sec": 1200,
+       "load": 0, "locked_stop": null}
+    ],
+    "events": [
+      {"id": "ev-activity-1", "kind": "activity", "visibility": "announced",
+       "announced_sec": 900, "start_sec": 3600, "end_sec": 7200,
+       "od_demands": [
+         {"origin_id": "M04", "destination_id": "M13", "rate_per_min": 0.5,
+          "periods": [{"start_min": 0, "end_min": 60, "multiplier": 2.0}]}
+       ],
+       "closed_edge_ids": []},
+      {"id": "ev-closure-1", "kind": "road_closure", "visibility": "sudden",
+       "announced_sec": null, "start_sec": 1800, "end_sec": 5400,
+       "od_demands": [], "closed_edge_ids": ["E036"]}
+    ],
+    "method": "nearest_neighbor",
+    "seed": 42,
+    "execution": {
+      "claims": {"pickup": {"M16": 4}, "dropoff": {"M13": 2}},
+      "hard_caps": true,
+      "timed_network": true,
+      "pickup_budget": 20
+    }
+  }
+}

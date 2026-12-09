@@ -1,0 +1,51 @@
+{
+  "fixture": "merge_preview_response",
+  "draft_schema": "a-v2-internal-1",
+  "source_fingerprint": "60c6f3272be09b70b194cee787600a9989544cf6106682d301572e63b8916bda",
+  "source_ids": ["fixture-src-a", "fixture-src-b"],
+  "start_minute": 420,
+  "duration_min": 120,
+  "od_demands": [
+    {
+      "origin_id": "M04",
+      "destination_id": "M13",
+      "rate_per_min": 1,
+      "periods": [
+        {"start_min": 0, "end_min": 30, "multiplier": 0.0},
+        {"start_min": 30, "end_min": 60, "multiplier": 0.5},
+        {"start_min": 60, "end_min": 120, "multiplier": 0.0}
+      ]
+    },
+    {
+      "origin_id": "M04",
+      "destination_id": "M16",
+      "rate_per_min": 1,
+      "periods": [
+        {"start_min": 0, "end_min": 30, "multiplier": 0.0},
+        {"start_min": 30, "end_min": 60, "multiplier": 0.1},
+        {"start_min": 60, "end_min": 120, "multiplier": 0.0}
+      ]
+    },
+    {
+      "origin_id": "M13",
+      "destination_id": "M04",
+      "rate_per_min": 1,
+      "periods": [
+        {"start_min": 0, "end_min": 30, "multiplier": 0.0},
+        {"start_min": 30, "end_min": 60, "multiplier": 0.2},
+        {"start_min": 60, "end_min": 120, "multiplier": 0.0}
+      ]
+    }
+  ],
+  "overlaps": [
+    {
+      "origin_id": "M04",
+      "destination_id": "M13",
+      "start_min": 30,
+      "end_min": 60,
+      "source_ids": ["fixture-src-a", "fixture-src-b"],
+      "effective_rate_per_min": 0.5
+    }
+  ],
+  "expected_requests": 24.0
+}

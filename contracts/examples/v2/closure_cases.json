@@ -1,0 +1,42 @@
+{
+  "fixture": "closure_cases",
+  "network_version": "campus-review-v1",
+  "note": "期望值由 D 的 NetworkService.route_with_closures() 在 data/campus 真实数据上实际计算得到。距离单位米。",
+  "cases": [
+    {
+      "case": "baseline",
+      "source_id": "M10",
+      "destination_id": "M13",
+      "closed_edge_ids": [],
+      "expect": {"distance_m": 266.4312759997}
+    },
+    {
+      "case": "detour_after_E036_closure",
+      "source_id": "M10",
+      "destination_id": "M13",
+      "closed_edge_ids": ["E036"],
+      "expect": {"distance_m": 349.9732272707}
+    },
+    {
+      "case": "cross_campus_baseline",
+      "source_id": "M01",
+      "destination_id": "E01",
+      "closed_edge_ids": [],
+      "expect": {"distance_m": 1114.6697264606}
+    },
+    {
+      "case": "cross_campus_unreachable",
+      "source_id": "M01",
+      "destination_id": "E01",
+      "closed_edge_ids": ["E133", "E134", "E135", "E136", "E137", "E138"],
+      "expect": {"error_code": "UNREACHABLE"}
+    }
+  ],
+  "invalid_edge_case": {
+    "note": "D 对未知边 ID 抛 ValueError，不静默忽略",
+    "source_id": "M10",
+    "destination_id": "M13",
+    "closed_edge_ids": ["E999"],
+    "expect": {"error_type": "ValueError"}
+  }
+}

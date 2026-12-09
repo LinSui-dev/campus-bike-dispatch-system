@@ -1,0 +1,19 @@
+{
+  "fixture": "map_metadata",
+  "note": "现有字段来自 A 的 GET /api/v1/map；overview_image_url、label_image_url、attribution、detail_zoom_threshold_delta 是 E 建议的 v2 新增字段，待 A/C/D 确认。",
+  "existing": {
+    "profile": "campus",
+    "width": 4500,
+    "height": 3163,
+    "network_version": "campus-review-v1",
+    "synthetic": false,
+    "snap_tolerance_px": 40,
+    "image_url": "/assets/campus/campus_map.png"
+  },
+  "proposed_v2": {
+    "overview_image_url": "/assets/campus/campus-map.svg",
+    "label_image_url": "/assets/campus/campus-map-labels.svg",
+    "attribution": "依据校方手绘图及 © OpenStreetMap contributors 概化",
+    "detail_zoom_threshold_delta": 0.75
+  }
+}

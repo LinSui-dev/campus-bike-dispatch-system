@@ -1,0 +1,42 @@
+{
+  "fixture": "merge_errors",
+  "note": "错误 DTO 形状按 A 的 DomainError.dto()：{code,message,details}；HTTP 状态按 E 的建议冻结。",
+  "cases": [
+    {
+      "case": "SOURCE_CHANGED",
+      "http_status": 409,
+      "error": {
+        "code": "SOURCE_CHANGED",
+        "message": "来源或目标时间已变化，请重新预览确认",
+        "details": {}
+      }
+    },
+    {
+      "case": "OUT_OF_RANGE",
+      "http_status": 400,
+      "error": {
+        "code": "OUT_OF_RANGE",
+        "message": "来源完整时间窗必须落在目标轴内",
+        "details": {"source_id": "fixture-src-a"}
+      }
+    },
+    {
+      "case": "DUPLICATE_SOURCE",
+      "http_status": 400,
+      "error": {
+        "code": "DUPLICATE_SOURCE",
+        "message": "来源场景不能重复",
+        "details": {}
+      }
+    },
+    {
+      "case": "INVALID_SOURCES",
+      "http_status": 400,
+      "error": {
+        "code": "INVALID_SOURCES",
+        "message": "至少选择一个来源场景",
+        "details": {}
+      }
+    }
+  ]
+}

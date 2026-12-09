@@ -1,0 +1,70 @@
+{
+  "fixture": "events_visibility",
+  "note": "期望值由 A 的 EventTimeline.visible()/closed_edges() 在 events_day.json 上实际计算得到。结束事件保留在列表中，status=ended。",
+  "checks": [
+    {
+      "now_sec": 30000,
+      "visible": [
+        {"id": "ev-exam-1", "status": "active"}
+      ],
+      "closed_edges": []
+    },
+    {
+      "now_sec": 33000,
+      "visible": [
+        {"id": "ev-activity-1", "status": "announced"},
+        {"id": "ev-exam-1", "status": "active"}
+      ],
+      "closed_edges": []
+    },
+    {
+      "now_sec": 36000,
+      "visible": [
+        {"id": "ev-activity-1", "status": "active"},
+        {"id": "ev-exam-1", "status": "active"}
+      ],
+      "closed_edges": []
+    },
+    {
+      "now_sec": 43200,
+      "visible": [
+        {"id": "ev-activity-1", "status": "ended"},
+        {"id": "ev-closure-1", "status": "active"},
+        {"id": "ev-exam-1", "status": "active"}
+      ],
+      "closed_edges": ["E036"]
+    },
+    {
+      "now_sec": 45000,
+      "visible": [
+        {"id": "ev-activity-1", "status": "ended"},
+        {"id": "ev-closure-1", "status": "ended"},
+        {"id": "ev-exam-1", "status": "active"}
+      ],
+      "closed_edges": []
+    },
+    {
+      "now_sec": 55800,
+      "visible": [
+        {"id": "ev-activity-1", "status": "ended"},
+        {"id": "ev-closure-1", "status": "ended"},
+        {"id": "ev-exam-1", "status": "ended"}
+      ],
+      "closed_edges": []
+    }
+  ],
+  "known_at_checks": [
+    {
+      "note": "突发修路在 start_sec 之前不可见，即使查询未来时刻",
+      "known_at_sec": 30000,
+      "at_sec": 43200,
+      "closed_edges": []
+    },
+    {
+      "note": "生效后可见",
+      "known_at_sec": 43200,
+      "at_sec": 43200,
+      "closed_edges": ["E036"]
+    }
+  ]
+}

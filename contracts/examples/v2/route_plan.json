@@ -1,0 +1,59 @@
+{
+  "fixture": "route_plan",
+  "note": "B 的 RoutePlan 输出形状。A 的 planner 端口再经 B 的 to_engine_plans 转成 plans 列表。数值为可手算示例，不取自正式实验。",
+  "plan": {
+    "estimator_version": "fluid-v2",
+    "method": "nearest_neighbor",
+    "now_sec": 1200,
+    "horizon_sec": 1800,
+    "stations": [
+      {"station_id": "M04", "supply": 0, "demand": 12, "overflow": 0,
+       "first_shortage_sec": 1500, "first_full_sec": null},
+      {"station_id": "M13", "supply": 2, "demand": 0, "overflow": 0,
+       "first_shortage_sec": null, "first_full_sec": 1800},
+      {"station_id": "M16", "supply": 8, "demand": 0, "overflow": 0,
+       "first_shortage_sec": null, "first_full_sec": 1680}
+    ],
+    "routes": [
+      {
+        "vehicle_id": "vehicle-001",
+        "start_station_id": "M04",
+        "start_sec": 1260,
+        "start_load": 6,
+        "stops": [
+          {"seq": 1, "station_id": "M13", "action": "dropoff", "quantity": 6,
+           "eta_sec": 1380, "depart_sec": 1440, "load_after": 0,
+           "deadline_sec": 1500, "late_sec": 0},
+          {"seq": 2, "station_id": "M16", "action": "pickup", "quantity": 8,
+           "eta_sec": 1680, "depart_sec": 1728, "load_after": 8,
+           "deadline_sec": 1680, "late_sec": 0},
+          {"seq": 3, "station_id": "M04", "action": "dropoff", "quantity": 8,
+           "eta_sec": 1860, "depart_sec": 1908, "load_after": 0,
+           "deadline_sec": 1500, "late_sec": 360}
+        ],
+        "end_load": 0
+      }
+    ],
+    "unassigned": [
+      {"station_id": "E01", "action": "dropoff", "quantity": 2}
+    ],
+    "objective": {
+      "total": 480,
+      "unmet": 2,
+      "late_bike_min": 48,
+      "travel_min": 21,
+      "end_load": 0
+    }
+  },
+  "engine_plans": [
+    {
+      "id": "b001260-0-vehicle-001",
+      "vehicle_id": "vehicle-001",
+      "stops": [
+        {"station_id": "M13", "action": "dropoff", "quantity": 6, "estimated_arrival_sec": 1380},
+        {"station_id": "M16", "action": "pickup", "quantity": 8, "estimated_arrival_sec": 1680},
+        {"station_id": "M04", "action": "dropoff", "quantity": 8, "estimated_arrival_sec": 1860}
+      ]
+    }
+  ]
+}

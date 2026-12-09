@@ -1,0 +1,23 @@
+{
+  "fixture": "merge_create",
+  "request": {
+    "identifier": "fixture-merged-001",
+    "name": "fixture merged scenario",
+    "source_ids": ["fixture-src-a", "fixture-src-b"],
+    "start_minute": 420,
+    "duration_min": 120,
+    "source_fingerprint": "60c6f3272be09b70b194cee787600a9989544cf6106682d301572e63b8916bda"
+  },
+  "expected": {
+    "http_status": 201,
+    "scenario": {
+      "id": "fixture-merged-001",
+      "name": "fixture merged scenario",
+      "start_minute": 420,
+      "duration_min": 120,
+      "description": "合并副本；来源：fixture-src-a, fixture-src-b",
+      "is_preset": false,
+      "od_demands": "same as merge_preview_response.od_demands"
+    }
+  }
+}

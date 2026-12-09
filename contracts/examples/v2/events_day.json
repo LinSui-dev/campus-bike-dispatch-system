@@ -1,0 +1,39 @@
+{
+  "fixture": "events_day",
+  "note": "930 分钟（55800 秒）全天轴，step_sec=60；站点 M04/M13/M16 与边 E036 来自 campus-review-v1。字段名按 A 的 EventTimeline 精确匹配，含未知字段会被拒绝。",
+  "duration_sec": 55800,
+  "step_sec": 60,
+  "events": [
+    {
+      "id": "ev-activity-1",
+      "kind": "activity",
+      "start_sec": 36000,
+      "end_sec": 39600,
+      "announced_sec": 32400,
+      "demand_adjustments": [
+        {"origin_id": "M04", "destination_id": "M13", "multiplier": 2.0, "add_rate_per_min": 0.1}
+      ],
+      "closed_edge_ids": []
+    },
+    {
+      "id": "ev-closure-1",
+      "kind": "road_closure",
+      "start_sec": 43200,
+      "end_sec": 45000,
+      "announced_sec": null,
+      "demand_adjustments": [],
+      "closed_edge_ids": ["E036"]
+    },
+    {
+      "id": "ev-exam-1",
+      "kind": "exam_week",
+      "start_sec": 0,
+      "end_sec": 55800,
+      "announced_sec": 0,
+      "demand_adjustments": [
+        {"origin_id": "M04", "destination_id": "M16", "multiplier": 0.5, "add_rate_per_min": 0.05}
+      ],
+      "closed_edge_ids": []
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "fixture": "merge_preview",
+  "note": "线上请求只发送 source_ids/start_minute/duration_min；sources 是夹具内保存的来源场景，用于计算指纹和手算预期结果。",
+  "sources": [
+    {
+      "id": "fixture-src-a",
+      "name": "fixture source A",
+      "start_minute": 450,
+      "duration_min": 30,
+      "description": "E fixture: 07:30-08:00 constant demand",
+      "is_preset": false,
+      "od_demands": [
+        {"origin_id": "M04", "destination_id": "M13", "rate_per_min": 0.2, "periods": []},
+        {"origin_id": "M04", "destination_id": "M16", "rate_per_min": 0.1, "periods": []}
+      ]
+    },
+    {
+      "id": "fixture-src-b",
+      "name": "fixture source B",
+      "start_minute": 450,
+      "duration_min": 30,
+      "description": "E fixture: same window, overlapping direction",
+      "is_preset": false,
+      "od_demands": [
+        {"origin_id": "M04", "destination_id": "M13", "rate_per_min": 0.3, "periods": []},
+        {"origin_id": "M13", "destination_id": "M04", "rate_per_min": 0.2, "periods": []}
+      ]
+    }
+  ],
+  "request": {
+    "source_ids": ["fixture-src-a", "fixture-src-b"],
+    "start_minute": 420,
+    "duration_min": 120
+  }
+}

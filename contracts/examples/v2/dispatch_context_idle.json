@@ -1,0 +1,98 @@
+{
+  "fixture": "dispatch_context_idle",
+  "note": "A 集成路径：scenario 已由 A 叠加当前可见事件，因此 events 为空。fleet 字段按 A 的 v2 快照。",
+  "context": {
+    "state": {
+      "contract_version": "unfrozen-v2",
+      "draft_schema": "a-v2-internal-1",
+      "seq": 21,
+      "sim_time_sec": 1200,
+      "duration_sec": 55800,
+      "status": "running",
+      "stations": [
+        {"id": "M04", "name": "18号宿舍楼", "campus": "main", "zone": "宿舍",
+         "x": 2281.701570034219, "y": 854.2800708343883, "active": true,
+         "road_edge_id": "E084", "road_offset": 0.5729142,
+         "capacity": 50, "initial_stock": 2, "stock": 2, "reserved_inbound": 0},
+        {"id": "M13", "name": "思源西楼", "campus": "main", "zone": "教学",
+         "x": 1414.39125666175, "y": 1302.493631029, "active": true,
+         "road_edge_id": "E017", "road_offset": 0.59850647,
+         "capacity": 60, "initial_stock": 55, "stock": 55, "reserved_inbound": 0},
+        {"id": "M16", "name": "思源东楼", "campus": "main", "zone": "教学",
+         "x": 1881.2258118908746, "y": 1196.4632133462894, "active": true,
+         "road_edge_id": "E049", "road_offset": 0.48004877,
+         "capacity": 60, "initial_stock": 40, "stock": 40, "reserved_inbound": 0},
+        {"id": "E01", "name": "东5学生宿舍楼北侧", "campus": "east", "zone": "宿舍",
+         "x": 2784.3300657702607, "y": 2209.9209571932242, "active": true,
+         "road_edge_id": "E125", "road_offset": 0.56461524,
+         "capacity": 40, "initial_stock": 20, "stock": 20, "reserved_inbound": 0}
+      ],
+      "rides": [],
+      "waiting": [],
+      "tasks": [],
+      "fleet": {
+        "vehicles": [
+          {"id": "vehicle-001", "capacity": 20, "station_id": "M04", "cargo": 0,
+           "status": "idle", "route_id": null, "stop_index": 0, "revision": 0,
+           "leg": null, "due_sec": null, "blocked_reason": null, "service_target": 0,
+           "position": [2281.701570034219, 854.2800708343883], "progress": 0},
+          {"id": "vehicle-002", "capacity": 20, "station_id": "M13", "cargo": 0,
+           "status": "idle", "route_id": null, "stop_index": 0, "revision": 0,
+           "leg": null, "due_sec": null, "blocked_reason": null, "service_target": 0,
+           "position": [1414.39125666175, 1302.493631029], "progress": 0}
+        ],
+        "routes": [],
+        "queue": [],
+        "planning_claims": {"pickup": {}, "dropoff": {}},
+        "metrics": {"picked_quantity": 0, "delivered_quantity": 0, "bike_m": 0.0,
+                    "empty_distance_m": 0.0, "loaded_distance_m": 0.0,
+                    "busy_vehicle_sec": 0, "blocked_vehicle_sec": 0,
+                    "queue_wait_sec": 0, "completed_routes": 0}
+      },
+      "events": []
+    },
+    "scenario": {
+      "id": "fixture-scenario",
+      "name": "fixture scenario",
+      "start_minute": 420,
+      "duration_min": 120,
+      "description": "E fixture",
+      "is_preset": false,
+      "od_demands": [
+        {"origin_id": "M04", "destination_id": "M13", "rate_per_min": 1,
+         "periods": [{"start_min": 0, "end_min": 120, "multiplier": 0.4}]},
+        {"origin_id": "M13", "destination_id": "M04", "rate_per_min": 1,
+         "periods": [{"start_min": 0, "end_min": 120, "multiplier": 0.2}]},
+        {"origin_id": "M04", "destination_id": "M16", "rate_per_min": 1,
+         "periods": [{"start_min": 0, "end_min": 120, "multiplier": 0.3}]}
+      ]
+    },
+    "params": {
+      "duration_min": 930,
+      "step_sec": 60,
+      "ride_speed_kmh": 12,
+      "dispatch_speed_kmh": 10,
+      "speed": 60,
+      "horizon_min": 30,
+      "safety_stock": 5,
+      "max_dispatch": 20,
+      "handling_sec_per_bike": 6,
+      "route_method": "nearest_neighbor"
+    },
+    "events": [],
+    "fleet": [
+      {"id": "vehicle-001", "capacity": 20, "station_id": "M04", "available_sec": 1200,
+       "load": 0, "locked_stop": null},
+      {"id": "vehicle-002", "capacity": 20, "station_id": "M13", "available_sec": 1200,
+       "load": 0, "locked_stop": null}
+    ],
+    "method": "nearest_neighbor",
+    "seed": 42,
+    "execution": {
+      "claims": {"pickup": {}, "dropoff": {}},
+      "hard_caps": true,
+      "timed_network": true,
+      "pickup_budget": 20
+    }
+  }
+}
