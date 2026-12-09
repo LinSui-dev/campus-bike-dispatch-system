@@ -20,6 +20,7 @@ function inject(action: Exclude<keyof typeof mockActions, 'toggleConnection'>, t
         <button @click="inject('vanish', '下次读取运行状态时模拟重置。')">恢复时重置</button>
         <button @click="inject('timeout', '下次含请求 ID 的提交将返回超时。')">注入请求超时</button>
         <button @click="inject('failSave', '下次保存将失败。')">注入保存失败</button>
+        <button @click="inject('failMerge', '下次创建合并副本将失败。')">注入合并保存失败</button>
         <button @click="inject('failBatch', '下一批量子项将失败。')">注入批量失败</button>
       </div>
       <p v-if="notice" role="status">{{ notice }}</p>

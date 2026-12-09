@@ -341,6 +341,7 @@ test('AC-C04 零分母、批量失败、策略统计和历史', async ({ page },
   await expect(status(page)).toHaveText('空闲')
   await go(page, '实验分析')
   await expect(page.getByText('4 场景 × 3 策略 × 5 种子 = 60 组')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: '全天上课日', exact: true })).not.toBeChecked()
   await expect(page.getByText('暂无当前批次')).toBeVisible()
   await page.getByRole('button', { name: '保存历史' }).click()
   await expect(page.getByText('暂无已保存运行')).toBeVisible()

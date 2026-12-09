@@ -3,8 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { useConfig } from '../stores/config'
 import { useRuntime } from '../stores/runtime'
 import { algorithmNames, clock, inRange, paramFields, paramKeys, runError, statusNames } from '../domain'
+import { mockMode } from '../api'
 import Modal from './Modal.vue'
 
+defineProps<{ showScenarioPicker?: boolean }>()
 const config = useConfig()
 const run = useRuntime()
 const dialog = ref<'reset' | 'stop' | ''>('')
@@ -21,7 +23,7 @@ const status = computed(() => {
 watch(() => run.active?.context.current_speed, value => { if (value !== undefined) speed.value = value }, { immediate: true })
 async function start() {
   formError.value = runError(config.draft, config.scenarios, config.stations)
-  if (!formError.value) await run.start(structuredCloneInput())
+  if (!formError.value) await run.start(structuredCloneInput(), mockMode && config.autoDispatch ? { auto_dispatch: true } : undefined)
 }
 const structuredCloneInput = () => ({ ...config.draft, params: { ...config.draft.params } })
 function setSpeed() {
@@ -46,6 +48,7 @@ function finish(action: 'stop' | 'reset', save?: boolean) {
         <time data-testid="sim-clock">{{ clock(state.context.start_minute, state.sim_time_sec) }}</time>
         <span>种子 {{ state.context.seed }}</span>
         <span data-testid="current-speed">{{ state.context.current_speed }}×</span>
+        <span v-if="state.campusFlow?.autoDispatch" class="pill normal">自动调度已开启</span>
         <details class="context-details">
           <summary>运行参数</summary>
           <dl class="facts">
@@ -72,9 +75,19 @@ function finish(action: 'stop' | 'reset', save?: boolean) {
         <button :disabled="run.pending" @click="dialog = 'stop'">停止</button>
         <button :disabled="run.pending" @click="dialog = 'reset'">重置</button>
       </template>
-      <button v-else class="primary" :disabled="run.busy || run.pending || !config.draft.scenario_id" @click="start">
-        {{ run.pending ? '正在处理…' : '开始仿真' }}
-      </button>
+      <template v-else>
+        <label v-if="showScenarioPicker && run.runtime.mode === 'idle'" class="quick-scenario">
+          <span>运行场景</span>
+          <select :value="config.draft.scenario_id" :disabled="run.busy || run.pending || !config.scenarios.length"
+            @change="config.chooseScenario(($event.target as HTMLSelectElement).value)">
+            <option value="" disabled>选择场景</option>
+            <option v-for="item in config.scenarios" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <button class="primary" :disabled="run.busy || run.pending || !config.draft.scenario_id" @click="start">
+          {{ run.pending ? '正在处理…' : '开始仿真' }}
+        </button>
+      </template>
     </div>
   </div>
   <p v-if="run.connection === 'polling'" class="banner warning" role="status">实时连接已断开，正在轮询运行状态。</p>

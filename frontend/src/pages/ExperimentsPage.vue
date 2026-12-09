@@ -29,7 +29,10 @@ const lastSample = computed(() => history.samples.at(-1))
 const archivedMap = computed(() => config.map?.network_version === snapshot.value?.network.version ? config.map : null)
 
 function seedScenarios() {
-  if (!scenarioIds.value.length) scenarioIds.value = config.scenarios.filter(item => item.is_preset).map(item => item.id)
+  if (!scenarioIds.value.length) {
+    scenarioIds.value = config.scenarios.filter(item => item.is_preset && item.duration_min <= params.value.duration_min)
+      .map(item => item.id)
+  }
 }
 onMounted(() => { seedScenarios(); void history.load() })
 watch(() => config.scenarios, seedScenarios)

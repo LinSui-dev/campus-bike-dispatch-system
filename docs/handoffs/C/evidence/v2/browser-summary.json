@@ -1,0 +1,119 @@
+{
+  "tested_code": "efa57580dd0d74ff62c83c5c26f646b0fbe1f0f7",
+  "baseline": "ced5e16b68c828772f98042d4480d00c0ac99548",
+  "d_campus_backend_and_data": "6512f07296e90e18c59b3b1d777b4c62142708d4",
+  "environment": {
+    "os": "Windows",
+    "node": "24.15.0",
+    "npm": "11.12.1",
+    "python": "3.11.9",
+    "playwright": "1.58.2",
+    "chromium_headless_shell": "145.0.7632.6"
+  },
+  "baseline_check": {
+    "command": "python scripts/check_baseline.py",
+    "exit_code": 0
+  },
+  "build": {
+    "command": "npm.cmd --prefix frontend run build",
+    "exit_code": 0
+  },
+  "browser_suite": {
+    "started_at_utc": "2026-12-09T06:38:51.029Z",
+    "duration_ms": 85186,
+    "passed": 10,
+    "tests": [
+      {
+        "file": "campus-v2.spec.ts",
+        "name": "v2 地图四边拖动、缩放后选址与窄屏",
+        "result": "passed",
+        "duration_ms": 8710
+      },
+      {
+        "file": "campus-v2.spec.ts",
+        "name": "v2 合并多选、冲突、出界、来源变化、保存失败及取消",
+        "result": "passed",
+        "duration_ms": 6003
+      },
+      {
+        "file": "campus-v2.spec.ts",
+        "name": "v2 全天预设、库存热力、自动调度、事件和暂停刷新恢复",
+        "result": "passed",
+        "duration_ms": 10466
+      },
+      {
+        "file": "campus-v2.spec.ts",
+        "name": "v2 关闭 Mock 后使用真实 v1 API；校区素材可选复验",
+        "result": "passed",
+        "duration_ms": 1408
+      },
+      {
+        "file": "frontend.spec.ts",
+        "name": "AC-C01 配置、交互控制、重置分支与保存失败",
+        "result": "passed",
+        "duration_ms": 12906
+      },
+      {
+        "file": "frontend.spec.ts",
+        "name": "AC-C02 刷新恢复、旧 Seq、轮询和状态 404",
+        "result": "passed",
+        "duration_ms": 10223
+      },
+      {
+        "file": "frontend.spec.ts",
+        "name": "AC-C03 地图图层、标准化拖动、库存状态和运输进度",
+        "result": "passed",
+        "duration_ms": 10984
+      },
+      {
+        "file": "frontend.spec.ts",
+        "name": "AC-C04 零分母、批量失败、策略统计和历史",
+        "result": "passed",
+        "duration_ms": 11763
+      },
+      {
+        "file": "frontend.spec.ts",
+        "name": "关闭 Mock 后通过真实 HTTP 加载停车点或显示骨架 501",
+        "result": "passed",
+        "duration_ms": 986
+      },
+      {
+        "file": "frontend.spec.ts",
+        "name": "按折线长度插值并处理跨校区折返点",
+        "result": "passed",
+        "duration_ms": 184
+      }
+    ]
+  },
+  "real_v1_campus_http_ws": {
+    "started_at_utc": "2026-12-09T06:41:08.955Z",
+    "duration_ms": 17115,
+    "passed": 1,
+    "tests": [
+      {
+        "file": "campus-v2.spec.ts",
+        "name": "v2 关闭 Mock 后使用真实 v1 API；校区素材可选复验",
+        "result": "passed",
+        "duration_ms": 4748
+      }
+    ]
+  },
+  "screenshots": [
+    "campus-day-real-v1.png",
+    "campus-detailed-labels.png",
+    "campus-overview-labels.png",
+    "fleet-paused.png",
+    "fleet-recovered.png",
+    "map-edge-bottom.png",
+    "map-edge-left.png",
+    "map-edge-right.png",
+    "map-edge-top.png",
+    "map-inventory-bands.png",
+    "map-narrow.png",
+    "map-zoom-placement.png",
+    "merge-preview.png",
+    "merge-source-changed.png",
+    "mock-off.png",
+    "run-events-heatmap.png"
+  ]
+}

@@ -1,4 +1,5 @@
 import type * as D from './types'
+import type { FlowOptions, FlowState, MergeCreate, MergeInput, MergePreview } from './campusFlow'
 import type { Api, StreamMessage } from './transport'
 import { ApiError } from './transport'
 export { ApiError, message } from './transport'
@@ -67,9 +68,12 @@ export const api = {
   scenarios: resource<D.Scenario, D.Scenario, D.ScenarioPatch>('/scenarios'),
   configs: resource<D.Config, D.Config, Partial<Omit<D.Config, 'id'>>>('/configs'),
   replaceOD: (id: string, od_demands: D.OD[]) => send<D.Scenario>('PUT', idPath('/scenarios', id) + '/od', { od_demands }),
-  start: (body: D.RunRequest) => send<D.State>('POST', '/runs', body),
-  state: (id: string) => get<D.State>(run(id) + '/state'),
-  control: (id: string, body: D.Control) => send<D.State | D.ResetReceipt>('POST', run(id) + '/control', body),
+  start: (body: D.RunRequest, options?: FlowOptions) =>
+    options && !mockMode
+      ? Promise.reject<FlowState>(new ApiError(501, 'V2_UNAVAILABLE', '当前后端尚未接入自动调度。'))
+      : send<FlowState>('POST', '/runs', options ? { ...body, fixture_options: options } : body),
+  state: (id: string) => get<FlowState>(run(id) + '/state'),
+  control: (id: string, body: D.Control) => send<FlowState | D.ResetReceipt>('POST', run(id) + '/control', body),
   supply: (id: string) => get<D.SupplyDemand>(run(id) + '/supply-demand'),
   dispatch: (id: string, request_id: string) => send<D.DispatchReceipt>('POST', run(id) + '/dispatch', { request_id }),
   tasks: (id: string) => get<D.List<D.Task>>(run(id) + '/tasks'),
@@ -80,6 +84,15 @@ export const api = {
   batch: (id: string) => get<D.BatchResult>(idPath('/batches', id)),
   stream: async (id: string, receive: Parameters<Api['stream']>[1], disconnect: () => void) =>
     (await transport).stream(id, receive, disconnect),
+}
+
+// These relative routes are fixture messages. The real adapter is waiting for E's contract.
+const sendFlow = <T>(path: string, body: MergeInput | MergeCreate) => mockMode
+  ? send<T>('POST', '/fixture/merge' + path, body)
+  : Promise.reject<T>(new ApiError(501, 'V2_UNAVAILABLE', '当前后端尚未接入场景合并接口。'))
+export const campusFlowApi = {
+  preview: (body: MergeInput) => sendFlow<MergePreview>('/preview', body),
+  create: (body: MergeCreate) => sendFlow<D.Scenario>('', body),
 }
 
 export async function retryable<T>(operation: string, payload: object, sendRequest: (id: string) => Promise<T>) {

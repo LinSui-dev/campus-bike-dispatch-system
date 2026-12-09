@@ -30,9 +30,10 @@ export default defineConfig({
       env: { VITE_USE_MOCK: 'false', BACKEND_URL: 'http://127.0.0.1:18015' },
     },
     {
-      command: 'python -m uvicorn app.main:app --app-dir ../backend --host 127.0.0.1 --port 18015',
+      command: 'python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 18015',
+      cwd: process.env.C_TEST_BACKEND_ROOT || fileURLToPath(new URL('..', import.meta.url)),
       url: 'http://127.0.0.1:18015/api/v1/health',
-      env: { DATA_PROFILE: 'fixture', DATABASE_URL: 'sqlite:///' + testDatabase },
+      env: { DATA_PROFILE: process.env.C_TEST_DATA_PROFILE || 'fixture', DATABASE_URL: 'sqlite:///' + testDatabase },
     },
   ],
 })
