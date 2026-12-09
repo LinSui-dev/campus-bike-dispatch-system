@@ -1,5 +1,7 @@
 import json, sys
-sys.path[:0] = ["/Users/jarrite/school/smartTransport-class/campus-bike-dispatch-system", "/Users/jarrite/school/smartTransport-class/campus-bike-dispatch-system/backend"]
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[4]   # 仓库根目录
+sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
 from app.experiments.inference import mean_ci, paired_t, wilcoxon_signed_rank, holm
 rows = [json.loads(l) for l in open(sys.argv[1]) if l.startswith("{")]
 bad = [l for l in open(sys.argv[1]) if not l.startswith("{")]

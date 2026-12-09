@@ -8,3 +8,4 @@
 - 统计：`analyze.py` 使用 `backend/app/experiments/inference.py`（95% t 置信区间、配对 t、Wilcoxon 符号秩、Holm 校正）。
   同一种子下各方法面对完全相同的借车请求（A 按种子预生成），因此按种子配对比较。
 - 原始结果 `formal-30seeds.jsonl`，汇总 `formal-30seeds-report.md`。ALNS 每次规划 30 轮迭代、满站权重 20。
+- ALNS 最优性差距：`gap_benchmark.py`（仓库根目录运行，约 1 秒），输出 `gap-benchmark.txt`。`analyze.py` 用相对路径定位仓库。
