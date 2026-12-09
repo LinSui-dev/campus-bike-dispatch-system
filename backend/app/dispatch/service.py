@@ -16,3 +16,8 @@ class DispatchService:
              max_dispatch: int) -> list[DTO]:
         """none / greedy / min_cost_flow，返回 DispatchPlanItem 列表，不修改输入。"""
         return strategies.plan(algorithm, supply_demand, network, max_dispatch)
+
+    def plan_routes(self, context: DTO, network: NetworkPort) -> DTO:
+        """v2：有限车队多站路线建议（DispatchContext -> RoutePlan，字段为提案），不修改输入。"""
+        from .route_planner import plan_routes
+        return plan_routes(context, network)

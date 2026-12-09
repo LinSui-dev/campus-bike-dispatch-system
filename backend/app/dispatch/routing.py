@@ -1,0 +1,368 @@
+"""v2 有限车队多站路线（B 模块内部，接口提案见 docs/integration/requests/B-v2预测与多站派车接口.md）。
+
+组成：
+    RouteOracle   按出发时刻查询站间行驶时间（考虑可见封路），带缓存
+    StationBook   一次规划中所有车辆共享的盈余 / 缺口余量与预计库存，防止重复占用
+    VehicleCursor 单辆车的规划游标：位置、时刻、载量，逐站追加停靠点并计算到达 / 离开
+    build_pair_routes        单段基线：贪心 / 最小费用流的站间配对 → “一取一送”路线
+    build_nearest_neighbor   多站基线：最近邻贪心构造
+    check_routes             独立的可行性检查（测试和其他方法共用）
+
+时间规则（待与 A 确认，见提案第 4 节）：
+    行驶 = max(step, ceil(距离/速度/step)·step)；同站为 0
+    装卸 = ceil(数量·handling/step)·step，数量 0 为 0
+    eta = 上一站 depart + 行驶；depart = eta + 装卸
+纯计算，不修改输入，结果只取决于输入（没有随机性）。
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any, Iterable, Mapping
+
+from contracts.python_interfaces import NetworkError, NetworkPort
+
+from .forecast import StationForecast, travel_steps_sec
+
+EPS = 1e-9
+PICKUP, DROPOFF = "pickup", "dropoff"
+# 停靠原因：surplus 取盈余车，deficit 补缺口，unload 路线末尾卸空（不对应缺口）
+SURPLUS, DEFICIT, UNLOAD = "surplus", "deficit", "unload"
+
+
+def ceil_to_step(seconds: float, step: int) -> int:
+    if seconds <= EPS:
+        return 0
+    return math.ceil(round(seconds / step, 9)) * step
+
+
+# ---------------------------------------------------------------- 路网
+
+
+class RouteOracle:
+    """站间行驶时间。closures 为可见封路 [(start_sec, end_sec, edge_ids)]，按出发时刻生效。"""
+
+    def __init__(self, network: NetworkPort, step_sec: int, speed_kmh: float,
+                 closures: Iterable[tuple[int, int, Iterable[str]]] = ()):
+        self.network = network
+        self.step = int(step_sec)
+        self.speed_kmh = float(speed_kmh)
+        self.closures = [(int(a), int(b), frozenset(edges)) for a, b, edges in closures]
+        self._cache: dict[tuple[str, str, frozenset[str]], float | None] = {}
+
+    def closed_at(self, t: int) -> frozenset[str]:
+        closed: set[str] = set()
+        for start, end, edges in self.closures:
+            if start <= t < end:
+                closed |= edges
+        return frozenset(closed)
+
+    def distance(self, source: str, destination: str, depart_sec: int) -> float | None:
+        if source == destination:
+            return 0.0
+        closed = self.closed_at(depart_sec)
+        key = (source, destination, closed)
+        if key not in self._cache:
+            try:
+                if closed:
+                    result = self.network.route(source, destination, closed_edges=closed)
+                else:
+                    result = self.network.route(source, destination)
+                self._cache[key] = float(result["distance_m"])
+            except NetworkError as exc:
+                if exc.code != "UNREACHABLE":
+                    raise
+                self._cache[key] = None
+        return self._cache[key]
+
+    def travel_sec(self, source: str, destination: str, depart_sec: int) -> int | None:
+        """None 表示不可达。"""
+        if source == destination:
+            return 0
+        distance = self.distance(source, destination, depart_sec)
+        if distance is None:
+            return None
+        return travel_steps_sec(distance, self.speed_kmh, self.step)
+
+
+# ---------------------------------------------------------------- 站点账本
+
+
+class StationBook:
+    """一次规划中所有车辆共享。
+
+    surplus / deficit：还能取 / 还能送的数量（分给一辆车后立刻扣除）
+    预计库存来自 fluid 推演轨迹，并叠加本次规划中已承诺的取送（commit）。
+    """
+
+    def __init__(self, rows: Mapping[str, Mapping[str, Any]], forecasts: Mapping[str, StationForecast],
+                 capacity: Mapping[str, int]):
+        self.forecasts = forecasts
+        self.capacity = dict(capacity)
+        self.surplus = {sid: int(r["surplus"]) for sid, r in rows.items()}
+        self.deficit = {sid: int(r["deficit"]) for sid, r in rows.items()}
+        self.first_shortage = {sid: r.get("first_shortage_sec") for sid, r in rows.items()}
+        self.first_full = {sid: r.get("first_full_sec") for sid, r in rows.items()}
+        self._commits: dict[str, list[tuple[int, int]]] = {sid: [] for sid in rows}
+
+    def _checkpoints(self, sid: str, t: int) -> list[int]:
+        times = {t} | {c for c, _ in self._commits[sid] if c >= t}
+        times |= {p[0] for p in self.forecasts[sid].path if p[0] >= t}
+        return sorted(times)
+
+    def _delta_until(self, sid: str, t: int) -> int:
+        return sum(d for c, d in self._commits[sid] if c <= t)
+
+    def pickup_limit(self, sid: str, t: int) -> int:
+        """t 时刻最多能取几辆：之后任何时刻预计库存都不能被取成负数。"""
+        fc = self.forecasts[sid]
+        low = min(fc.stock_at(c) + self._delta_until(sid, c) for c in self._checkpoints(sid, t))
+        return max(0, math.floor(low + EPS))
+
+    def dropoff_limit(self, sid: str, t: int) -> int:
+        """t 时刻最多能送几辆：之后任何时刻预计空位都不能被占成负数。"""
+        fc = self.forecasts[sid]
+        cap = self.capacity[sid]
+        low = min(cap - fc.stock_at(c) - fc.reserved_at(c) - self._delta_until(sid, c)
+                  for c in self._checkpoints(sid, t))
+        return max(0, math.floor(low + EPS))
+
+    def commit(self, sid: str, t: int, delta: int) -> None:
+        """delta>0 送入，<0 取走。"""
+        self._commits[sid].append((t, delta))
+
+    def deadline(self, sid: str, reason: str) -> int | None:
+        if reason == DEFICIT:
+            return self.first_shortage.get(sid)
+        if reason == SURPLUS:
+            return self.first_full.get(sid)
+        return None
+
+
+# ---------------------------------------------------------------- 车辆游标
+
+
+@dataclass
+class VehicleCursor:
+    vehicle_id: str
+    capacity: int
+    station_id: str
+    time_sec: int
+    load: int
+    start_station_id: str = ""
+    start_sec: int = 0
+    start_load: int = 0
+    stops: list[dict[str, Any]] = field(default_factory=list)
+    done: bool = False
+
+    def __post_init__(self):
+        self.start_station_id = self.station_id
+        self.start_sec = self.time_sec
+        self.start_load = self.load
+
+
+def handling_sec(quantity: int, handling_per_bike: float, step: int) -> int:
+    return ceil_to_step(quantity * handling_per_bike, step)
+
+
+class Planner:
+    """持有共享状态：oracle、book、时间窗与参数。各构造方法都通过 add_stop 追加停靠点。"""
+
+    def __init__(self, oracle: RouteOracle, book: StationBook, now_sec: int, window_end: int,
+                 handling_per_bike: float):
+        self.oracle = oracle
+        self.book = book
+        self.now = int(now_sec)
+        self.window_end = int(window_end)
+        self.handling = float(handling_per_bike)
+        self.step = oracle.step
+
+    def eta(self, cursor: VehicleCursor, sid: str) -> int | None:
+        travel = self.oracle.travel_sec(cursor.station_id, sid, cursor.time_sec)
+        return None if travel is None else cursor.time_sec + travel
+
+    def add_stop(self, cursor: VehicleCursor, sid: str, action: str, quantity: int, reason: str) -> dict | None:
+        """按当前位置计算到达时刻，截断数量后追加；数量截断为 0 或不可达时不追加，返回 None。"""
+        eta = self.eta(cursor, sid)
+        if eta is None:
+            return None
+        if action == PICKUP:
+            quantity = min(quantity, cursor.capacity - cursor.load, self.book.pickup_limit(sid, eta))
+            if reason == SURPLUS:
+                quantity = min(quantity, self.book.surplus.get(sid, 0))
+        else:
+            quantity = min(quantity, cursor.load, self.book.dropoff_limit(sid, eta))
+            if reason == DEFICIT:
+                quantity = min(quantity, self.book.deficit.get(sid, 0))
+        if quantity <= 0:
+            return None
+        depart = eta + handling_sec(quantity, self.handling, self.step)
+        cursor.load += quantity if action == PICKUP else -quantity
+        self.book.commit(sid, eta, -quantity if action == PICKUP else quantity)
+        if reason == SURPLUS:
+            self.book.surplus[sid] -= quantity
+        elif reason == DEFICIT:
+            self.book.deficit[sid] -= quantity
+        deadline = self.book.deadline(sid, reason)
+        stop = {"seq": len(cursor.stops) + 1, "station_id": sid, "action": action,
+                "quantity": quantity, "reason": reason, "eta_sec": eta, "depart_sec": depart,
+                "load_after": cursor.load, "deadline_sec": deadline,
+                "late_sec": max(0, eta - deadline) if deadline is not None else 0}
+        cursor.stops.append(stop)
+        cursor.station_id, cursor.time_sec = sid, depart
+        return stop
+
+    def unload(self, cursor: VehicleCursor) -> None:
+        """把车上剩余载量送出：先送缺口站，再送任意有空位的站，按 (到达时刻, id) 选最近。"""
+        while cursor.load > 0:
+            best = None
+            for reason in (DEFICIT, UNLOAD):
+                options = []
+                for sid in sorted(self.book.capacity):
+                    if reason == DEFICIT and self.book.deficit.get(sid, 0) <= 0:
+                        continue
+                    eta = self.eta(cursor, sid)
+                    if eta is None or self.book.dropoff_limit(sid, eta) <= 0:
+                        continue
+                    options.append((eta, sid))
+                if options:
+                    best = (min(options)[1], reason)
+                    break
+            if best is None or self.add_stop(cursor, best[0], DROPOFF, cursor.load, best[1]) is None:
+                break  # 无处可卸：带载结束，由下一次检查处理
+
+    def to_route(self, cursor: VehicleCursor) -> dict[str, Any]:
+        return {"vehicle_id": cursor.vehicle_id, "start_station_id": cursor.start_station_id,
+                "start_sec": cursor.start_sec, "start_load": cursor.start_load,
+                "stops": cursor.stops, "end_load": cursor.load}
+
+
+# ---------------------------------------------------------------- 单段基线
+
+
+def build_pair_routes(planner: Planner, cursors: list[VehicleCursor],
+                      legs: list[tuple[str, str, int]]) -> None:
+    """legs：按顺序的 (源, 目的, 数量)。每段拆成不超过车辆容量的“一取一送”，分给最早空闲的车。"""
+    for cursor in cursors:          # 重规划：车上已有载量先送出
+        planner.unload(cursor)
+    for source, destination, quantity in legs:
+        left = quantity
+        while left > 0:
+            cursor = min(cursors, key=lambda c: (c.time_sec, c.vehicle_id))
+            eta = planner.eta(cursor, source)
+            if eta is None or eta > planner.window_end:
+                # 最早空闲的车也赶不上窗口或到不了：这一段剩余量留作未分配
+                break
+            pick = planner.add_stop(cursor, source, PICKUP, min(left, cursor.capacity), SURPLUS)
+            if pick is None:
+                break
+            left -= pick["quantity"]
+            if planner.add_stop(cursor, destination, DROPOFF, cursor.load, DEFICIT) is None or cursor.load:
+                planner.unload(cursor)   # 目的站空位不足或不可达：剩余载量就近卸下
+
+
+def pair_legs(allocation: Mapping[tuple[str, str], int], distance: Mapping[tuple[str, str], float]
+              ) -> list[tuple[str, str, int]]:
+    """配对结果 → 有序的段：按 (距离, 源, 目的) 排序，与贪心的分配顺序一致。"""
+    return [(s, d, q) for (s, d), q in sorted(allocation.items(),
+                                             key=lambda kv: (distance[kv[0]], kv[0][0], kv[0][1]))]
+
+
+# ---------------------------------------------------------------- 最近邻多站基线
+
+
+def build_nearest_neighbor(planner: Planner, cursors: list[VehicleCursor]) -> None:
+    """每次让最早空闲的车选下一站：在可行的取 / 送停靠点中，选 “数量 / (行驶+装卸+一步)” 最大的。
+
+    取车前要求剩余缺口总量大于当前载量，避免取了没处送；没有可行停靠点时卸空并结束该车。
+    同分按 (到达时刻, 站点 id, 动作) 决定，保证确定性。
+    """
+    for cursor in cursors:
+        if cursor.load > 0:
+            planner.unload(cursor)  # 重规划：先送出车上已有载量
+    active = list(cursors)
+    while active:
+        cursor = min(active, key=lambda c: (c.time_sec, c.vehicle_id))
+        choice = _next_stop(planner, cursor, cursors)
+        if choice is None:
+            planner.unload(cursor)
+            active.remove(cursor)
+            continue
+        sid, action, quantity, reason = choice
+        if planner.add_stop(cursor, sid, action, quantity, reason) is None:
+            active.remove(cursor)
+
+
+def _next_stop(planner: Planner, cursor: VehicleCursor, fleet: list[VehicleCursor]):
+    book = planner.book
+    # 还没送出的缺口 = 剩余缺口 - 所有车上已装、准备去送的车；否则多辆车会为同一个缺口重复取车
+    onboard_elsewhere = sum(c.load for c in fleet if c is not cursor)
+    total_deficit = sum(max(0, v) for v in book.deficit.values()) - onboard_elsewhere
+    best = None
+    for sid in sorted(book.capacity):
+        eta = planner.eta(cursor, sid)
+        if eta is None or eta > planner.window_end:
+            continue
+        options = []
+        if cursor.load > 0 and book.deficit.get(sid, 0) > 0:
+            q = min(book.deficit[sid], cursor.load, book.dropoff_limit(sid, eta))
+            options.append((q, DROPOFF, DEFICIT))
+        if cursor.load < cursor.capacity and book.surplus.get(sid, 0) > 0 and total_deficit > cursor.load:
+            q = min(book.surplus[sid], cursor.capacity - cursor.load, book.pickup_limit(sid, eta),
+                    total_deficit - cursor.load)
+            options.append((q, PICKUP, SURPLUS))
+        for q, action, reason in options:
+            if q <= 0:
+                continue
+            cost = (eta - cursor.time_sec) + handling_sec(q, planner.handling, planner.step) + planner.step
+            key = (-q / cost, eta, sid, action)
+            if best is None or key < best[0]:
+                best = (key, (sid, action, q, reason))
+    return None if best is None else best[1]
+
+
+# ---------------------------------------------------------------- 可行性检查
+
+
+def check_routes(routes: list[Mapping[str, Any]], oracle: RouteOracle, capacity: Mapping[str, int],
+                 handling_per_bike: float, supply: Mapping[str, int] | None = None,
+                 demand: Mapping[str, int] | None = None, vehicle_capacity: Mapping[str, int] | None = None
+                 ) -> list[str]:
+    """返回违反项列表（空列表表示可行）。独立于构造方法重新计算时间与载量。"""
+    problems: list[str] = []
+    picked: dict[str, int] = {}
+    dropped: dict[str, int] = {}
+    for route in routes:
+        vid = route["vehicle_id"]
+        cap = (vehicle_capacity or {}).get(vid, 10**9)
+        station, time_sec, load = route["start_station_id"], route["start_sec"], route["start_load"]
+        for stop in route["stops"]:
+            sid, q = stop["station_id"], stop["quantity"]
+            travel = oracle.travel_sec(station, sid, time_sec)
+            if travel is None:
+                problems.append(f"{vid}: {station}->{sid} 不可达")
+                break
+            eta = time_sec + travel
+            depart = eta + handling_sec(q, handling_per_bike, oracle.step)
+            if (stop["eta_sec"], stop["depart_sec"]) != (eta, depart):
+                problems.append(f"{vid}#{stop['seq']}: 时刻 {stop['eta_sec']}/{stop['depart_sec']} 应为 {eta}/{depart}")
+            if q <= 0:
+                problems.append(f"{vid}#{stop['seq']}: 数量必须为正")
+            load += q if stop["action"] == PICKUP else -q
+            if load < 0 or load > cap:
+                problems.append(f"{vid}#{stop['seq']}: 载量 {load} 越界")
+            if stop["load_after"] != load:
+                problems.append(f"{vid}#{stop['seq']}: load_after 不一致")
+            book = picked if stop["action"] == PICKUP else dropped
+            if stop.get("reason") != UNLOAD:
+                book[sid] = book.get(sid, 0) + q
+            station, time_sec = sid, depart
+        if route["end_load"] != load:
+            problems.append(f"{vid}: end_load 不一致")
+    for sid, q in picked.items():
+        if supply is not None and q > supply.get(sid, 0):
+            problems.append(f"{sid}: 取车合计 {q} 超过盈余 {supply.get(sid, 0)}")
+    for sid, q in dropped.items():
+        if demand is not None and q > demand.get(sid, 0):
+            problems.append(f"{sid}: 送车合计 {q} 超过缺口 {demand.get(sid, 0)}")
+    return problems
