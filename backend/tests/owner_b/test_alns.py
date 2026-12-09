@@ -83,3 +83,16 @@ def test_alns_improves_on_nearest_neighbor_when_deadline_matters():
     init, nn_cost = nn_solution(URGENT, vehicles)
     best, _ = alns.solve(problem_of(URGENT, vehicles), init, 42, max_iterations=150)
     assert best.cost["total"] < nn_cost - 1e-9
+
+
+def test_overflow_weight_changes_objective_only_for_overflow():
+    """满站权重只影响“满站未腾”的扣分：B 预计溢出 4 辆、没有车去腾，默认权重 20 → 80，改成 100 → 400。"""
+    spec = {"A": {"cap": 20, "stock": 0}, "B": {"cap": 20, "stock": 10}, "C": {"cap": 20, "stock": 0},
+            "D": {"cap": 20, "stock": 0}}
+    p = make_planner(spec)
+    p.book.overflow["B"] = 4
+    p.book.overflow_weight = 100
+    assert plan_cost(p.book, [])["total"] == pytest.approx(400)
+    p.book.overflow_weight = 20
+    cost = plan_cost(p.book, [])
+    assert cost["total"] == pytest.approx(80) and (cost["unmet_shortage"], cost["unmet_overflow"]) == (0, 4)

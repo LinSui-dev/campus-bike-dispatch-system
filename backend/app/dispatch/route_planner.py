@@ -101,6 +101,8 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
     capacity = {s["id"]: int(s["capacity"]) for s in state["stations"] if s.get("active", True)}
 
     book = StationBook(rows, predicted, capacity)
+    if "overflow_weight" in params:
+        book.overflow_weight = float(params["overflow_weight"])
     exec_opts = ctx.get("execution") or {}
     claims = exec_opts.get("claims") or {}
     for sid, q in (claims.get("pickup") or {}).items():    # 执行方已承诺、尚未完成的取送：不再重复安排

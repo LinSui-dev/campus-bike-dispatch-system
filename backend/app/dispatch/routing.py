@@ -108,6 +108,7 @@ class StationBook:
         self.first_shortage = {sid: r.get("first_shortage_sec") for sid, r in rows.items()}
         self.first_full = {sid: r.get("first_full_sec") for sid, r in rows.items()}
         self.overflow = {sid: int(r.get("overflow", 0)) for sid, r in rows.items()}
+        self.overflow_weight = W_OVERFLOW   # 满站未腾每辆扣分，可由 params["overflow_weight"] 覆盖
         self._commits: dict[str, list[tuple[int, int]]] = {sid: [] for sid in rows}
         # 执行方按“当前库存/空位 − 已承诺”校验时的硬上限（None 表示不限）；commit 时同步扣减
         self.hard_pickup: dict[str, int] | None = None
@@ -121,6 +122,7 @@ class StationBook:
         other.surplus, other.deficit = dict(self.surplus), dict(self.deficit)
         other.first_shortage, other.first_full = self.first_shortage, self.first_full
         other.overflow = self.overflow
+        other.overflow_weight = self.overflow_weight
         other._commits = {sid: list(c) for sid, c in self._commits.items()}
         other.hard_pickup = None if self.hard_pickup is None else dict(self.hard_pickup)
         other.hard_dropoff = None if self.hard_dropoff is None else dict(self.hard_dropoff)
@@ -355,8 +357,9 @@ def _next_stop(planner: Planner, cursor: VehicleCursor, fleet: list[VehicleCurso
 
 # ---------------------------------------------------------------- 目标函数
 
-# 权重：未满足的缺口 / 溢出每辆 100；晚到每辆·分钟 1；行驶每车·分钟 1；路线结束仍带载每辆 100
+# 权重：缺口未补每辆 100；满站未腾每辆 W_OVERFLOW（可调）；晚到每辆·分钟 1；行驶每车·分钟 1；末尾带载每辆 100
 W_UNMET, W_LATE, W_TRAVEL, W_END_LOAD = 100.0, 1.0, 1.0, 100.0
+W_OVERFLOW = 20.0   # 校园满站可在站旁停放，影响小于借不到车（组内判断）；可用 params["overflow_weight"] 调整
 
 
 def plan_cost(book: StationBook, routes: list[Mapping[str, Any]]) -> dict[str, float]:
@@ -375,8 +378,8 @@ def plan_cost(book: StationBook, routes: list[Mapping[str, Any]]) -> dict[str, f
     unmet_deficit = sum(max(0, q) for q in book.deficit.values())
     unmet_overflow = sum(max(0, o - picked.get(sid, 0)) for sid, o in book.overflow.items())
     unmet = unmet_deficit + unmet_overflow
-    total = W_UNMET * unmet + W_LATE * late / 60 + W_TRAVEL * travel / 60 + W_END_LOAD * end_load
-    return {"total": total, "unmet": unmet, "late_bike_min": late / 60, "travel_min": travel / 60,
+    total = W_UNMET * unmet_deficit + book.overflow_weight * unmet_overflow + W_LATE * late / 60 + W_TRAVEL * travel / 60 + W_END_LOAD * end_load
+    return {"total": total, "unmet": unmet, "unmet_shortage": unmet_deficit, "unmet_overflow": unmet_overflow, "late_bike_min": late / 60, "travel_min": travel / 60,
             "end_load": end_load}
 
 
