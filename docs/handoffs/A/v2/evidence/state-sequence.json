@@ -1,0 +1,3397 @@
+{
+  "test_only": true,
+  "draft_schema": "a-v2-internal-1",
+  "limitations": "Synthetic line query and zero-demand estimator; not real B/D integration or a frozen HTTP/WS schema.",
+  "seed": 42,
+  "profile": "explicit owner_a/v2 synthetic ports",
+  "states": [
+    {
+      "label": "accepted-two-busy-one-queued",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 3,
+        "sim_time_sec": 0,
+        "duration_sec": 60,
+        "status": "running",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 0,
+          "target_deviation": 20,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 0,
+          "shortage_station_min": 0.0,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 0.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": null
+        },
+        "vehicles": {
+          "parked": 20,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 0,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 0,
+              "status": "loading",
+              "route_id": "multi",
+              "stop_index": 0,
+              "revision": 1,
+              "leg": null,
+              "due_sec": 4,
+              "blocked_reason": null,
+              "service_target": 4,
+              "position": [
+                0,
+                0
+              ],
+              "progress": null
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 0,
+              "status": "loading",
+              "route_id": "second",
+              "stop_index": 0,
+              "revision": 1,
+              "leg": null,
+              "due_sec": 2,
+              "blocked_reason": null,
+              "service_target": 2,
+              "position": [
+                0,
+                0
+              ],
+              "progress": null
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "servicing",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s3",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s4",
+                  "action": "dropoff",
+                  "quantity": 5,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "servicing",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "queued",
+              "vehicle_id": null,
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "queued",
+              "queued_sec": 0,
+              "started_sec": null,
+              "ended_sec": null
+            }
+          ],
+          "queue": [
+            "queued"
+          ],
+          "planning_claims": {
+            "pickup": {
+              "s1": 8,
+              "s3": 2
+            },
+            "dropoff": {
+              "s2": 5,
+              "s4": 5
+            }
+          },
+          "metrics": {
+            "picked_quantity": 0,
+            "delivered_quantity": 0,
+            "bike_m": 0.0,
+            "empty_distance_m": 0.0,
+            "loaded_distance_m": 0.0,
+            "busy_vehicle_sec": 0,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 0,
+            "completed_routes": 0,
+            "pending_queue_wait_sec": 0,
+            "total_queue_wait_sec": 0,
+            "fleet_utilization": null
+          }
+        },
+        "events": [
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "announced"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "t4",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 7,
+        "sim_time_sec": 4,
+        "duration_sec": 60,
+        "status": "running",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 4,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 6,
+          "target_deviation": 14,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 6,
+          "shortage_station_min": 0.13333333333333333,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 40.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 14,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 6,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 4,
+              "status": "loaded_travel",
+              "route_id": "multi",
+              "stop_index": 1,
+              "revision": 1,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 4,
+                "arrival_sec": 14,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 14,
+              "blocked_reason": null,
+              "service_target": 4,
+              "progress": 0.0,
+              "position": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 2,
+              "status": "loaded_travel",
+              "route_id": "second",
+              "stop_index": 1,
+              "revision": 1,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 2,
+                "arrival_sec": 12,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 12,
+              "blocked_reason": null,
+              "service_target": 2,
+              "progress": 0.2,
+              "position": [
+                20.0,
+                0.0
+              ]
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s3",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s4",
+                  "action": "dropoff",
+                  "quantity": 5,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "queued",
+              "vehicle_id": null,
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "queued",
+              "queued_sec": 0,
+              "started_sec": null,
+              "ended_sec": null
+            }
+          ],
+          "queue": [
+            "queued"
+          ],
+          "planning_claims": {
+            "pickup": {
+              "s3": 2,
+              "s1": 2
+            },
+            "dropoff": {
+              "s2": 5,
+              "s4": 5
+            }
+          },
+          "metrics": {
+            "picked_quantity": 6,
+            "delivered_quantity": 0,
+            "bike_m": 40.0,
+            "empty_distance_m": 0.0,
+            "loaded_distance_m": 20.0,
+            "busy_vehicle_sec": 8,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 0,
+            "completed_routes": 0,
+            "pending_queue_wait_sec": 4,
+            "total_queue_wait_sec": 4,
+            "fleet_utilization": 1.0
+          }
+        },
+        "events": [
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "announced"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 4
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 4
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "t6",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 9,
+        "sim_time_sec": 6,
+        "duration_sec": 60,
+        "status": "running",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 4,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 6,
+          "target_deviation": 14,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 6,
+          "shortage_station_min": 0.2,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 160.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 14,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 6,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 4,
+              "status": "loaded_travel",
+              "route_id": "multi",
+              "stop_index": 1,
+              "revision": 1,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 4,
+                "arrival_sec": 14,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 14,
+              "blocked_reason": null,
+              "service_target": 4,
+              "progress": 0.2,
+              "position": [
+                20.0,
+                0.0
+              ]
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 2,
+              "status": "loaded_travel",
+              "route_id": "second",
+              "stop_index": 1,
+              "revision": 1,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 2,
+                "arrival_sec": 12,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 12,
+              "blocked_reason": null,
+              "service_target": 2,
+              "progress": 0.4,
+              "position": [
+                40.0,
+                0.0
+              ]
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s3",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s4",
+                  "action": "dropoff",
+                  "quantity": 5,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "queued",
+              "vehicle_id": null,
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "queued",
+              "queued_sec": 0,
+              "started_sec": null,
+              "ended_sec": null
+            }
+          ],
+          "queue": [
+            "queued"
+          ],
+          "planning_claims": {
+            "pickup": {
+              "s3": 2,
+              "s1": 2
+            },
+            "dropoff": {
+              "s2": 5,
+              "s4": 5
+            }
+          },
+          "metrics": {
+            "picked_quantity": 6,
+            "delivered_quantity": 0,
+            "bike_m": 160.0,
+            "empty_distance_m": 0.0,
+            "loaded_distance_m": 60.0,
+            "busy_vehicle_sec": 12,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 0,
+            "completed_routes": 0,
+            "pending_queue_wait_sec": 6,
+            "total_queue_wait_sec": 6,
+            "fleet_utilization": 1.0
+          }
+        },
+        "events": [
+          {
+            "id": "surprise-road",
+            "kind": "road_closure",
+            "start_sec": 5,
+            "end_sec": 20,
+            "announced_sec": null,
+            "demand_adjustments": [],
+            "closed_edge_ids": [
+              "e1"
+            ],
+            "status": "active"
+          },
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "announced"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 6
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 6
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "replanned-current-stop-locked",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 10,
+        "sim_time_sec": 6,
+        "duration_sec": 60,
+        "status": "running",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 4,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 6,
+          "target_deviation": 14,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 6,
+          "shortage_station_min": 0.2,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 160.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 14,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 6,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 4,
+              "status": "loaded_travel",
+              "route_id": "multi",
+              "stop_index": 1,
+              "revision": 2,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 4,
+                "arrival_sec": 14,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 14,
+              "blocked_reason": null,
+              "service_target": 4,
+              "progress": 0.2,
+              "position": [
+                20.0,
+                0.0
+              ]
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 2,
+              "status": "loaded_travel",
+              "route_id": "second",
+              "stop_index": 1,
+              "revision": 1,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 2,
+                "arrival_sec": 12,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 12,
+              "blocked_reason": null,
+              "service_target": 2,
+              "progress": 0.4,
+              "position": [
+                40.0,
+                0.0
+              ]
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s3",
+                  "action": "dropoff",
+                  "quantity": 3,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "queued",
+              "vehicle_id": null,
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "queued",
+              "queued_sec": 0,
+              "started_sec": null,
+              "ended_sec": null
+            }
+          ],
+          "queue": [
+            "queued"
+          ],
+          "planning_claims": {
+            "pickup": {
+              "s1": 2
+            },
+            "dropoff": {
+              "s2": 5,
+              "s3": 3
+            }
+          },
+          "metrics": {
+            "picked_quantity": 6,
+            "delivered_quantity": 0,
+            "bike_m": 160.0,
+            "empty_distance_m": 0.0,
+            "loaded_distance_m": 60.0,
+            "busy_vehicle_sec": 12,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 0,
+            "completed_routes": 0,
+            "pending_queue_wait_sec": 6,
+            "total_queue_wait_sec": 6,
+            "fleet_utilization": 1.0
+          }
+        },
+        "events": [
+          {
+            "id": "surprise-road",
+            "kind": "road_closure",
+            "start_sec": 5,
+            "end_sec": 20,
+            "announced_sec": null,
+            "demand_adjustments": [],
+            "closed_edge_ids": [
+              "e1"
+            ],
+            "status": "active"
+          },
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "announced"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 6
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 6
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "paused-no-position-change",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 11,
+        "sim_time_sec": 6,
+        "duration_sec": 60,
+        "status": "paused",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 4,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 6,
+          "target_deviation": 14,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 6,
+          "shortage_station_min": 0.2,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 160.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 14,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 6,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 4,
+              "status": "loaded_travel",
+              "route_id": "multi",
+              "stop_index": 1,
+              "revision": 2,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 4,
+                "arrival_sec": 14,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 14,
+              "blocked_reason": null,
+              "service_target": 4,
+              "progress": 0.2,
+              "position": [
+                20.0,
+                0.0
+              ]
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s1",
+              "cargo": 2,
+              "status": "loaded_travel",
+              "route_id": "second",
+              "stop_index": 1,
+              "revision": 1,
+              "leg": {
+                "from_id": "s1",
+                "to_id": "s2",
+                "depart_sec": 2,
+                "arrival_sec": 12,
+                "distance_m": 100,
+                "polyline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    100,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 12,
+              "blocked_reason": null,
+              "service_target": 2,
+              "progress": 0.4,
+              "position": [
+                40.0,
+                0.0
+              ]
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s3",
+                  "action": "dropoff",
+                  "quantity": 3,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "queued",
+              "vehicle_id": null,
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "queued",
+              "queued_sec": 0,
+              "started_sec": null,
+              "ended_sec": null
+            }
+          ],
+          "queue": [
+            "queued"
+          ],
+          "planning_claims": {
+            "pickup": {
+              "s1": 2
+            },
+            "dropoff": {
+              "s2": 5,
+              "s3": 3
+            }
+          },
+          "metrics": {
+            "picked_quantity": 6,
+            "delivered_quantity": 0,
+            "bike_m": 160.0,
+            "empty_distance_m": 0.0,
+            "loaded_distance_m": 60.0,
+            "busy_vehicle_sec": 12,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 0,
+            "completed_routes": 0,
+            "pending_queue_wait_sec": 6,
+            "total_queue_wait_sec": 6,
+            "fleet_utilization": 1.0
+          }
+        },
+        "events": [
+          {
+            "id": "surprise-road",
+            "kind": "road_closure",
+            "start_sec": 5,
+            "end_sec": 20,
+            "announced_sec": null,
+            "demand_adjustments": [],
+            "closed_edge_ids": [
+              "e1"
+            ],
+            "status": "active"
+          },
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "announced"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 6
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 6
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "t14",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 20,
+        "sim_time_sec": 14,
+        "duration_sec": 60,
+        "status": "running",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 4,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 2,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 6,
+          "target_deviation": 16,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 4,
+          "shortage_station_min": 0.4666666666666667,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 600.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 16,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 4,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s2",
+              "cargo": 4,
+              "status": "unloading",
+              "route_id": "multi",
+              "stop_index": 1,
+              "revision": 2,
+              "leg": null,
+              "due_sec": 15,
+              "blocked_reason": null,
+              "service_target": 1,
+              "position": [
+                100,
+                0
+              ],
+              "progress": null
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s2",
+              "cargo": 0,
+              "status": "empty_travel",
+              "route_id": "queued",
+              "stop_index": 0,
+              "revision": 2,
+              "leg": {
+                "from_id": "s2",
+                "to_id": "s1",
+                "depart_sec": 14,
+                "arrival_sec": 44,
+                "distance_m": 300,
+                "polyline": [
+                  [
+                    100,
+                    0
+                  ],
+                  [
+                    100,
+                    100
+                  ],
+                  [
+                    0,
+                    100
+                  ],
+                  [
+                    0,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 44,
+              "blocked_reason": null,
+              "service_target": 2,
+              "progress": 0.0,
+              "position": [
+                100.0,
+                0.0
+              ]
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "servicing",
+                  "arrival_sec": 14,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s3",
+                  "action": "dropoff",
+                  "quantity": 3,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 12,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 14
+                }
+              ],
+              "status": "completed",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": 14
+            },
+            {
+              "id": "queued",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 14,
+              "ended_sec": null
+            }
+          ],
+          "queue": [],
+          "planning_claims": {
+            "pickup": {
+              "s1": 2
+            },
+            "dropoff": {
+              "s2": 3,
+              "s3": 3
+            }
+          },
+          "metrics": {
+            "picked_quantity": 6,
+            "delivered_quantity": 2,
+            "bike_m": 600.0,
+            "empty_distance_m": 0.0,
+            "loaded_distance_m": 200.0,
+            "busy_vehicle_sec": 28,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 14,
+            "completed_routes": 1,
+            "pending_queue_wait_sec": 0,
+            "total_queue_wait_sec": 14,
+            "fleet_utilization": 1.0
+          }
+        },
+        "events": [
+          {
+            "id": "surprise-road",
+            "kind": "road_closure",
+            "start_sec": 5,
+            "end_sec": 20,
+            "announced_sec": null,
+            "demand_adjustments": [],
+            "closed_edge_ids": [
+              "e1"
+            ],
+            "status": "active"
+          },
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "announced"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 14
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 14
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "t20",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 26,
+        "sim_time_sec": 20,
+        "duration_sec": 60,
+        "status": "running",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 4,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 3,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 6,
+          "target_deviation": 17,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 3,
+          "shortage_station_min": 0.5666666666666667,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 750.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 17,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 3,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s2",
+              "cargo": 3,
+              "status": "loaded_travel",
+              "route_id": "multi",
+              "stop_index": 2,
+              "revision": 2,
+              "leg": {
+                "from_id": "s2",
+                "to_id": "s3",
+                "depart_sec": 15,
+                "arrival_sec": 45,
+                "distance_m": 300,
+                "polyline": [
+                  [
+                    100,
+                    0
+                  ],
+                  [
+                    100,
+                    100
+                  ],
+                  [
+                    200,
+                    100
+                  ],
+                  [
+                    200,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 45,
+              "blocked_reason": null,
+              "service_target": 1,
+              "progress": 0.16666666666666666,
+              "position": [
+                100.0,
+                50.0
+              ]
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s2",
+              "cargo": 0,
+              "status": "empty_travel",
+              "route_id": "queued",
+              "stop_index": 0,
+              "revision": 2,
+              "leg": {
+                "from_id": "s2",
+                "to_id": "s1",
+                "depart_sec": 14,
+                "arrival_sec": 44,
+                "distance_m": 300,
+                "polyline": [
+                  [
+                    100,
+                    0
+                  ],
+                  [
+                    100,
+                    100
+                  ],
+                  [
+                    0,
+                    100
+                  ],
+                  [
+                    0,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 44,
+              "blocked_reason": null,
+              "service_target": 2,
+              "progress": 0.2,
+              "position": [
+                100.0,
+                60.0
+              ]
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 1,
+                  "status": "completed",
+                  "arrival_sec": 14,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 15
+                },
+                {
+                  "station_id": "s3",
+                  "action": "dropoff",
+                  "quantity": 3,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 12,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 14
+                }
+              ],
+              "status": "completed",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": 14
+            },
+            {
+              "id": "queued",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 14,
+              "ended_sec": null
+            }
+          ],
+          "queue": [],
+          "planning_claims": {
+            "pickup": {
+              "s1": 2
+            },
+            "dropoff": {
+              "s3": 3,
+              "s2": 2
+            }
+          },
+          "metrics": {
+            "picked_quantity": 6,
+            "delivered_quantity": 3,
+            "bike_m": 750.0,
+            "empty_distance_m": 60.0,
+            "loaded_distance_m": 250.0,
+            "busy_vehicle_sec": 40,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 14,
+            "completed_routes": 1,
+            "pending_queue_wait_sec": 0,
+            "total_queue_wait_sec": 14,
+            "fleet_utilization": 1.0
+          }
+        },
+        "events": [
+          {
+            "id": "surprise-road",
+            "kind": "road_closure",
+            "start_sec": 5,
+            "end_sec": 20,
+            "announced_sec": null,
+            "demand_adjustments": [],
+            "closed_edge_ids": [
+              "e1"
+            ],
+            "status": "ended"
+          },
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "active"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 14
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 20
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "t40",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 46,
+        "sim_time_sec": 40,
+        "duration_sec": 60,
+        "status": "running",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 4,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 3,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 10,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 6,
+          "target_deviation": 17,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 3,
+          "shortage_station_min": 0.9,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 1350.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 17,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 3,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s2",
+              "cargo": 3,
+              "status": "loaded_travel",
+              "route_id": "multi",
+              "stop_index": 2,
+              "revision": 2,
+              "leg": {
+                "from_id": "s2",
+                "to_id": "s3",
+                "depart_sec": 15,
+                "arrival_sec": 45,
+                "distance_m": 300,
+                "polyline": [
+                  [
+                    100,
+                    0
+                  ],
+                  [
+                    100,
+                    100
+                  ],
+                  [
+                    200,
+                    100
+                  ],
+                  [
+                    200,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 45,
+              "blocked_reason": null,
+              "service_target": 1,
+              "progress": 0.8333333333333334,
+              "position": [
+                200.0,
+                50.0
+              ]
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s2",
+              "cargo": 0,
+              "status": "empty_travel",
+              "route_id": "queued",
+              "stop_index": 0,
+              "revision": 2,
+              "leg": {
+                "from_id": "s2",
+                "to_id": "s1",
+                "depart_sec": 14,
+                "arrival_sec": 44,
+                "distance_m": 300,
+                "polyline": [
+                  [
+                    100,
+                    0
+                  ],
+                  [
+                    100,
+                    100
+                  ],
+                  [
+                    0,
+                    100
+                  ],
+                  [
+                    0,
+                    0
+                  ]
+                ]
+              },
+              "due_sec": 44,
+              "blocked_reason": null,
+              "service_target": 2,
+              "progress": 0.8666666666666667,
+              "position": [
+                0.0,
+                40.0
+              ]
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 1,
+                  "status": "completed",
+                  "arrival_sec": 14,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 15
+                },
+                {
+                  "station_id": "s3",
+                  "action": "dropoff",
+                  "quantity": 3,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": null
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 12,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 14
+                }
+              ],
+              "status": "completed",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": 14
+            },
+            {
+              "id": "queued",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "travelling",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 0,
+                  "status": "pending",
+                  "arrival_sec": null,
+                  "arrival_delay_sec": null,
+                  "completed_sec": null
+                }
+              ],
+              "status": "active",
+              "queued_sec": 0,
+              "started_sec": 14,
+              "ended_sec": null
+            }
+          ],
+          "queue": [],
+          "planning_claims": {
+            "pickup": {
+              "s1": 2
+            },
+            "dropoff": {
+              "s3": 3,
+              "s2": 2
+            }
+          },
+          "metrics": {
+            "picked_quantity": 6,
+            "delivered_quantity": 3,
+            "bike_m": 1350.0,
+            "empty_distance_m": 260.0,
+            "loaded_distance_m": 450.0,
+            "busy_vehicle_sec": 80,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 14,
+            "completed_routes": 1,
+            "pending_queue_wait_sec": 0,
+            "total_queue_wait_sec": 14,
+            "fleet_utilization": 1.0
+          }
+        },
+        "events": [
+          {
+            "id": "surprise-road",
+            "kind": "road_closure",
+            "start_sec": 5,
+            "end_sec": 20,
+            "announced_sec": null,
+            "demand_adjustments": [],
+            "closed_edge_ids": [
+              "e1"
+            ],
+            "status": "ended"
+          },
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "ended"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 14
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 40
+          }
+        },
+        "auto_checks": []
+      }
+    },
+    {
+      "label": "t60",
+      "state": {
+        "contract_version": "unfrozen-v2",
+        "run_id": "7ac77091-cc61-411a-8a2e-8b4db3d3ec29",
+        "seq": 66,
+        "sim_time_sec": 60,
+        "duration_sec": 60,
+        "status": "completed",
+        "algorithm": "none",
+        "stations": [
+          {
+            "id": "s1",
+            "name": "虚拟主校宿舍",
+            "campus": "main",
+            "zone": "dorm",
+            "x": 0,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e1",
+            "road_offset": 0,
+            "active": true,
+            "stock": 2,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s2",
+            "name": "虚拟主校教学",
+            "campus": "main",
+            "zone": "teaching",
+            "x": 100,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e1",
+            "road_offset": 1,
+            "active": true,
+            "stock": 5,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s3",
+            "name": "虚拟东校宿舍",
+            "campus": "east",
+            "zone": "dorm",
+            "x": 200,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 10,
+            "road_edge_id": "e3",
+            "road_offset": 0,
+            "active": true,
+            "stock": 13,
+            "reserved_inbound": 0
+          },
+          {
+            "id": "s4",
+            "name": "虚拟东校教学",
+            "campus": "east",
+            "zone": "teaching",
+            "x": 300,
+            "y": 0,
+            "capacity": 20,
+            "initial_stock": 0,
+            "road_edge_id": "e3",
+            "road_offset": 1,
+            "active": true,
+            "stock": 0,
+            "reserved_inbound": 0
+          }
+        ],
+        "rides": [],
+        "waiting": [],
+        "tasks": [],
+        "metrics": {
+          "request_count": 0,
+          "borrow_success": 0,
+          "borrow_failed": 0,
+          "first_return_attempts": 0,
+          "first_return_success": 0,
+          "dispatch_quantity": 8,
+          "target_deviation": 20,
+          "unfinished_riding": 0,
+          "unfinished_waiting": 0,
+          "unfinished_transporting": 0,
+          "shortage_station_min": 1.2333333333333334,
+          "full_station_min": 0.0,
+          "extra_ride_distance_m": 0,
+          "dispatch_cost_bike_m": 1700.0,
+          "algorithm_compute_ms": 0,
+          "borrow_success_rate": null,
+          "first_return_success_rate": null,
+          "utilization": 0.0
+        },
+        "vehicles": {
+          "parked": 20,
+          "riding": 0,
+          "waiting": 0,
+          "transporting": 0,
+          "total": 20
+        },
+        "context": {
+          "scenario_id": "morning",
+          "scenario_name": "早课",
+          "start_minute": 420,
+          "seed": 42,
+          "params": {
+            "duration_min": 1,
+            "step_sec": 1,
+            "ride_speed_kmh": 12,
+            "dispatch_speed_kmh": 36,
+            "speed": 60,
+            "horizon_min": 30,
+            "safety_stock": 5,
+            "max_dispatch": 50
+          },
+          "current_speed": 60,
+          "network_version": "fixture-v1",
+          "auto_dispatch": false,
+          "check_interval_sec": 900
+        },
+        "draft_schema": "a-v2-internal-1",
+        "fleet": {
+          "vehicles": [
+            {
+              "id": "vehicle-001",
+              "capacity": 20,
+              "station_id": "s3",
+              "cargo": 0,
+              "status": "idle",
+              "route_id": null,
+              "stop_index": 3,
+              "revision": 2,
+              "leg": null,
+              "due_sec": null,
+              "blocked_reason": null,
+              "service_target": 3,
+              "position": [
+                200,
+                0
+              ],
+              "progress": 0
+            },
+            {
+              "id": "vehicle-002",
+              "capacity": 20,
+              "station_id": "s2",
+              "cargo": 0,
+              "status": "idle",
+              "route_id": null,
+              "stop_index": 2,
+              "revision": 2,
+              "leg": null,
+              "due_sec": null,
+              "blocked_reason": null,
+              "service_target": 2,
+              "position": [
+                100,
+                0
+              ],
+              "progress": 0
+            }
+          ],
+          "routes": [
+            {
+              "id": "multi",
+              "vehicle_id": "vehicle-001",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 4,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 4,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 4
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 1,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 1,
+                  "status": "completed",
+                  "arrival_sec": 14,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 15
+                },
+                {
+                  "station_id": "s3",
+                  "action": "dropoff",
+                  "quantity": 3,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 3,
+                  "status": "completed",
+                  "arrival_sec": 45,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 48
+                }
+              ],
+              "status": "completed",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": 48
+            },
+            {
+              "id": "second",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 0,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 2
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 12,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 14
+                }
+              ],
+              "status": "completed",
+              "queued_sec": 0,
+              "started_sec": 0,
+              "ended_sec": 14
+            },
+            {
+              "id": "queued",
+              "vehicle_id": "vehicle-002",
+              "stops": [
+                {
+                  "station_id": "s1",
+                  "action": "pickup",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 44,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 46
+                },
+                {
+                  "station_id": "s2",
+                  "action": "dropoff",
+                  "quantity": 2,
+                  "estimated_arrival_sec": null,
+                  "actual_quantity": 2,
+                  "status": "completed",
+                  "arrival_sec": 56,
+                  "arrival_delay_sec": null,
+                  "completed_sec": 58
+                }
+              ],
+              "status": "completed",
+              "queued_sec": 0,
+              "started_sec": 14,
+              "ended_sec": 58
+            }
+          ],
+          "queue": [],
+          "planning_claims": {
+            "pickup": {},
+            "dropoff": {}
+          },
+          "metrics": {
+            "picked_quantity": 8,
+            "delivered_quantity": 8,
+            "bike_m": 1700.0,
+            "empty_distance_m": 300.0,
+            "loaded_distance_m": 600.0,
+            "busy_vehicle_sec": 106,
+            "blocked_vehicle_sec": 0,
+            "queue_wait_sec": 14,
+            "completed_routes": 3,
+            "pending_queue_wait_sec": 0,
+            "total_queue_wait_sec": 14,
+            "fleet_utilization": 0.8833333333333333
+          }
+        },
+        "events": [
+          {
+            "id": "surprise-road",
+            "kind": "road_closure",
+            "start_sec": 5,
+            "end_sec": 20,
+            "announced_sec": null,
+            "demand_adjustments": [],
+            "closed_edge_ids": [
+              "e1"
+            ],
+            "status": "ended"
+          },
+          {
+            "id": "visible-activity",
+            "kind": "activity",
+            "start_sec": 20,
+            "end_sec": 40,
+            "announced_sec": 0,
+            "demand_adjustments": [],
+            "closed_edge_ids": [],
+            "status": "ended"
+          }
+        ],
+        "station_metrics": {
+          "s1": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s2": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 14
+          },
+          "s3": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 0
+          },
+          "s4": {
+            "borrow_failed": 0,
+            "unreachable_requests": 0,
+            "shortage_sec": 60
+          }
+        },
+        "auto_checks": []
+      }
+    }
+  ]
+}

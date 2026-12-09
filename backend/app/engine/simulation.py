@@ -125,6 +125,7 @@ class Engine:
         self.metrics["shortage_station_min"] += sum(s["stock"] == 0 for s in self.stations.values()) * elapsed / 60
         self.metrics["full_station_min"] += sum(self.available(s) == 0 for s in self.stations) * elapsed / 60
         self.now = self.cursor
+        self._boundary_open()
         old_waiting = sorted(self.waiting)
         for task in sorted(self.tasks.values(), key=lambda t: t["id"]):
             if task["status"] == "transporting" and task["arrival_sec"] <= self.now:
@@ -153,21 +154,9 @@ class Engine:
                 if req["executed_sec"] > self.now:
                     break
                 self.request_cursor += 1
-                source = self.stations[req["origin_id"]]
-                self.metrics["request_count"] += 1
-                if source["stock"] == 0:
-                    self.metrics["borrow_failed"] += 1
-                else:
-                    route = self.network.route(req["origin_id"], req["destination_id"])
-                    source["stock"] -= 1
-                    self.metrics["borrow_success"] += 1
-                    self.ride_counter += 1
-                    ride_id = f"ride-{self.ride_counter:012d}"
-                    self.rides[ride_id] = {"id": ride_id, "origin_id": source["id"],
-                        "destination_id": req["destination_id"], "depart_sec": self.now,
-                        "arrival_sec": self.arrival_sec(route["distance_m"], self.params["ride_speed_kmh"]),
-                        "first_attempted": False, "reroute_count": 0, "extra_distance_m": 0}
+                self._borrow_request(req)
                 self.assert_invariants()
+            self._boundary_close()
             if self.now in self.config["dispatch_times_sec"] and self.config["algorithm"] != "none":
                 self.dispatch(f"scheduled-{self.now}")
             self.cursor += self.step_sec
@@ -177,6 +166,28 @@ class Engine:
         self.sample()
         self.assert_invariants()
         return self.snapshot()
+
+    def _boundary_open(self):
+        """Internal extension point; v1 behavior remains unchanged."""
+
+    def _boundary_close(self):
+        """Internal extension point after requests and before scheduled dispatch."""
+
+    def _borrow_request(self, req):
+        source = self.stations[req["origin_id"]]
+        self.metrics["request_count"] += 1
+        if source["stock"] == 0:
+            self.metrics["borrow_failed"] += 1
+            return
+        route = self.network.route(req["origin_id"], req["destination_id"])
+        source["stock"] -= 1
+        self.metrics["borrow_success"] += 1
+        self.ride_counter += 1
+        ride_id = f"ride-{self.ride_counter:012d}"
+        self.rides[ride_id] = {"id": ride_id, "origin_id": source["id"],
+            "destination_id": req["destination_id"], "depart_sec": self.now,
+            "arrival_sec": self.arrival_sec(route["distance_m"], self.params["ride_speed_kmh"]),
+            "first_attempted": False, "reroute_count": 0, "extra_distance_m": 0}
 
     def supply_demand(self):
         # Only public current state crosses the port; never expose self.requests.

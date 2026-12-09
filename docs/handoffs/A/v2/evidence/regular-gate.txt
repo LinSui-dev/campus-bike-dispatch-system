@@ -1,0 +1,64 @@
+Baseline OK: fixture references/connectivity/periods, conservation example, 120 combinations, Python syntax, local links
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: G:\KING\campus-bike-dispatch-system-v2-A
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collected 690 items
+
+backend\tests\owner_a\test_api.py ....................................   [  5%]
+backend\tests\owner_a\test_engine.py .................                   [  7%]
+backend\tests\owner_a\test_runtime.py .............                      [  9%]
+backend\tests\owner_a\test_transport.py .                                [  9%]
+backend\tests\owner_a\v2\test_events_engine.py ......................... [ 13%]
+.                                                                        [ 13%]
+backend\tests\owner_a\v2\test_fleet.py ..........................        [ 17%]
+backend\tests\owner_a\v2\test_merge.py ..........                        [ 18%]
+backend\tests\owner_a\v2\test_service.py ..............                  [ 20%]
+backend\tests\owner_b\test_forecast.py .....................             [ 23%]
+backend\tests\owner_b\test_runner.py .......................             [ 27%]
+backend\tests\owner_b\test_strategies.py ............................... [ 31%]
+........................................................................ [ 42%]
+........................................................................ [ 52%]
+........................................................................ [ 62%]
+........................................................................ [ 73%]
+........................................................................ [ 83%]
+..........................                                               [ 87%]
+backend\tests\owner_b\test_supply_demand.py ............................ [ 91%]
+.....                                                                    [ 92%]
+backend\tests\owner_d\test_campus_review_profile.py ....                 [ 92%]
+backend\tests\owner_d\test_network_service.py .................          [ 95%]
+tests\integration\test_acceptance_gate.py ........                       [ 96%]
+tests\integration\test_baseline.py ........................              [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  G:\KING\campus-bike-dispatch-system-v2-A\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 690 passed, 1 warning in 20.77s =======================
+
+> campus-bike-simulation@0.1.0 build
+> vue-tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 2016 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                                      0.42 kB │ gzip:   0.31 kB
+dist/frontend-assets/index-kTSfSjU7.css                                             37.90 kB │ gzip:  12.22 kB
+dist/frontend-assets/ParamsFields.vue_vue_type_script_setup_true_lang-CaC-BZyD.js    0.88 kB │ gzip:   0.55 kB
+dist/frontend-assets/DispatchPage-B2INvkLh.js                                        5.01 kB │ gzip:   2.16 kB
+dist/frontend-assets/OverviewPage-FcMAKsKe.js                                        5.55 kB │ gzip:   2.37 kB
+dist/frontend-assets/StationsPage-CGuSwxnY.js                                        8.64 kB │ gzip:   3.39 kB
+dist/frontend-assets/ControlPage-CXNTV-Gg.js                                        12.71 kB │ gzip:   4.43 kB
+dist/frontend-assets/ExperimentsPage-oMRNSNdJ.js                                    14.54 kB │ gzip:   5.47 kB
+dist/frontend-assets/MetricList.vue_vue_type_script_setup_true_lang-D1y0O-pr.js     72.26 kB │ gzip:  25.22 kB
+dist/frontend-assets/chart-types-DTFUuFrr.js                                        75.30 kB │ gzip:  26.05 kB
+dist/frontend-assets/index-CFodQgZJ.js                                             111.27 kB │ gzip:  44.73 kB
+dist/frontend-assets/CampusMap.vue_vue_type_script_setup_true_lang-3PZX5K75.js     155.21 kB │ gzip:  45.99 kB
+dist/frontend-assets/charts-core-DJnv8ZWb.js                                       362.49 kB │ gzip: 122.73 kB
+✓ built in 5.66s
+Baseline checks passed. P0 business acceptance was NOT run.

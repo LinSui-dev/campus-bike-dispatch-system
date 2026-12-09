@@ -1,0 +1,35 @@
+{
+  "tested_code_sha": "6e50c5f5c2244ec25a9249a02b9810e2b07feb34",
+  "source_branch": "docs/campus-flow-v2",
+  "source_sha": "ced5e16b68c828772f98042d4480d00c0ac99548",
+  "role_branch": "feat/a-v2",
+  "user_scope": "attachment (1): multi-stop routes and replanning",
+  "v1_contract_version": "1.1.0",
+  "internal_v2_schema": "a-v2-internal-1 (unfrozen)",
+  "python": "3.12.16",
+  "node": "24.15.0",
+  "module_tests": {
+    "passed": 76,
+    "failed": 0
+  },
+  "regular_gate": {
+    "passed": 690,
+    "exit_code": 0,
+    "frontend_build": "passed"
+  },
+  "v1_acceptance_regression": {
+    "passed": 7,
+    "is_v2_acceptance": false
+  },
+  "formal_gate": {
+    "exit_code": 1,
+    "reason": "AC-F01 is not passed; existing final evidence gate"
+  },
+  "sample_frames": 9,
+  "test_ports": "explicit QueryDouble/DispatchDouble/fixed planners",
+  "v2_http_ws_contract": "pending E freeze, not published",
+  "real_v2_B_C_D_integration": "not run",
+  "v2_system_acceptance": "pending E",
+  "remote_ci": "not asserted",
+  "delivery": "remote HEAD to be verified after push and returned in final message"
+}
