@@ -103,7 +103,19 @@ class StationBook:
         self.deficit = {sid: int(r["deficit"]) for sid, r in rows.items()}
         self.first_shortage = {sid: r.get("first_shortage_sec") for sid, r in rows.items()}
         self.first_full = {sid: r.get("first_full_sec") for sid, r in rows.items()}
+        self.overflow = {sid: int(r.get("overflow", 0)) for sid, r in rows.items()}
         self._commits: dict[str, list[tuple[int, int]]] = {sid: [] for sid in rows}
+
+    def clone(self) -> "StationBook":
+        """复制可变部分（余量与承诺），共享只读的预测轨迹。"""
+        other = object.__new__(StationBook)
+        other.forecasts = self.forecasts
+        other.capacity = self.capacity
+        other.surplus, other.deficit = dict(self.surplus), dict(self.deficit)
+        other.first_shortage, other.first_full = self.first_shortage, self.first_full
+        other.overflow = self.overflow
+        other._commits = {sid: list(c) for sid, c in self._commits.items()}
+        return other
 
     def _checkpoints(self, sid: str, t: int) -> list[int]:
         times = {t} | {c for c, _ in self._commits[sid] if c >= t}
@@ -319,6 +331,33 @@ def _next_stop(planner: Planner, cursor: VehicleCursor, fleet: list[VehicleCurso
             if best is None or key < best[0]:
                 best = (key, (sid, action, q, reason))
     return None if best is None else best[1]
+
+
+# ---------------------------------------------------------------- 目标函数
+
+# 权重：未满足的缺口 / 溢出每辆 100；晚到每辆·分钟 1；行驶每车·分钟 1；路线结束仍带载每辆 100
+W_UNMET, W_LATE, W_TRAVEL, W_END_LOAD = 100.0, 1.0, 1.0, 100.0
+
+
+def plan_cost(book: StationBook, routes: list[Mapping[str, Any]]) -> dict[str, float]:
+    """所有方法共用的评价口径。book 为规划结束后的账本（余量已扣除）。"""
+    picked: dict[str, int] = {}
+    late = travel = end_load = 0.0
+    for route in routes:
+        prev = route["start_sec"]
+        for stop in route["stops"]:
+            travel += stop["eta_sec"] - prev
+            prev = stop["depart_sec"]
+            late += stop["quantity"] * stop["late_sec"]
+            if stop["action"] == PICKUP:
+                picked[stop["station_id"]] = picked.get(stop["station_id"], 0) + stop["quantity"]
+        end_load += route["end_load"]
+    unmet_deficit = sum(max(0, q) for q in book.deficit.values())
+    unmet_overflow = sum(max(0, o - picked.get(sid, 0)) for sid, o in book.overflow.items())
+    unmet = unmet_deficit + unmet_overflow
+    total = W_UNMET * unmet + W_LATE * late / 60 + W_TRAVEL * travel / 60 + W_END_LOAD * end_load
+    return {"total": total, "unmet": unmet, "late_bike_min": late / 60, "travel_min": travel / 60,
+            "end_load": end_load}
 
 
 # ---------------------------------------------------------------- 可行性检查

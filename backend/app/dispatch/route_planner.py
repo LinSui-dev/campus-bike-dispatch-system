@@ -14,14 +14,15 @@ from typing import Any, Mapping
 
 from contracts.python_interfaces import NetworkPort
 
-from . import strategies
+from . import alns, strategies
 from .forecast import forecast
 from .routing import (Planner, RouteOracle, StationBook, VehicleCursor, build_nearest_neighbor,
-                      build_pair_routes, pair_legs)
+                      build_pair_routes, pair_legs, plan_cost)
 from .supply_demand import build_supply_demand
 
 ROUTE_METHODS = ("none", "pair_greedy", "pair_min_cost_flow", "nearest_neighbor", "alns")
 DEFAULT_HANDLING_SEC = 30
+DEFAULT_ALNS_ITERATIONS = 100
 FAR_FUTURE_MIN = 10**6
 
 
@@ -92,8 +93,6 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
     method = ctx.get("method") or params.get("route_method") or "nearest_neighbor"
     if method not in ROUTE_METHODS:
         raise ValueError(f"未知路线方法: {method}")
-    if method == "alns":
-        raise NotImplementedError("B: ALNS 路线优化尚未实现（v2 算法补充 3.1）")
     now = int(state["sim_time_sec"])
     events = ctx.get("events") or []
 
@@ -119,14 +118,22 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
     cursors = [VehicleCursor(v["id"], int(v["capacity"]), v["station_id"],
                              max(now, int(v["available_sec"])), int(v["load"])) for v in fleet]
 
+    search = None
     if method == "none":
         for cursor in cursors:
             planner.unload(cursor)
-    elif method == "nearest_neighbor":
+    elif method in ("nearest_neighbor", "alns"):
+        template = Planner(oracle, book.clone(), planner.now, planner.window_end, planner.handling)
+        templates = copy.deepcopy(cursors)
         build_nearest_neighbor(planner, cursors)
+        if method == "alns":
+            planner, cursors, search = _improve_with_alns(template, templates, planner, cursors,
+                                                          params, int(ctx.get("seed", 0)))
     else:
         legs = _pair_legs(method, book, oracle, now, int(params["max_dispatch"]))
         build_pair_routes(planner, cursors, legs)
+    book = planner.book
+    routes = [planner.to_route(c) for c in cursors]
 
     stations_out = [{k: rows[sid][k] for k in ("station_id", "supply", "demand", "overflow",
                                                "first_shortage_sec", "first_full_sec")}
@@ -135,9 +142,29 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
                    for s, q in sorted(book.deficit.items()) if q > 0] +
                   [{"station_id": s, "action": "pickup", "quantity": q}
                    for s, q in sorted(book.surplus.items()) if q > 0])
-    return {"estimator_version": "fluid-v2", "method": method, "now_sec": now, "horizon_sec": horizon,
-            "stations": stations_out, "routes": [planner.to_route(c) for c in cursors],
-            "unassigned": unassigned}
+    result = {"estimator_version": "fluid-v2", "method": method, "now_sec": now, "horizon_sec": horizon,
+              "stations": stations_out, "routes": routes, "unassigned": unassigned,
+              "objective": plan_cost(book, routes)}
+    if search is not None:
+        result["search"] = search
+    return result
+
+
+def _improve_with_alns(template, templates, nn_planner, nn_cursors, params, seed):
+    """以最近邻结果为初始解做 ALNS；若最近邻自身方案目标更低则保留最近邻，保证不劣于基线。"""
+    problem = alns.RoutingProblem(template, templates)
+    nn_routes = [nn_planner.to_route(c) for c in nn_cursors]
+    nn_cost = plan_cost(nn_planner.book, nn_routes)["total"]
+    best, stats = alns.solve(problem, alns.solution_from_routes(nn_routes), seed,
+                             max_iterations=int(params.get("alns_max_iterations", DEFAULT_ALNS_ITERATIONS)))
+    search = {k: v for k, v in stats.items() if k != "history"}
+    search["baseline_cost"] = nn_cost
+    if best.cost["total"] < nn_cost - 1e-9:
+        planner, cursors, _ = problem.realize(best.solution)
+        search["used"] = "alns"
+        return planner, cursors, search
+    search["used"] = "nearest_neighbor"
+    return nn_planner, nn_cursors, search
 
 
 def _pair_legs(method: str, book: StationBook, oracle: RouteOracle, now: int, budget: int):

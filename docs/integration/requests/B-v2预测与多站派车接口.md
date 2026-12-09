@@ -61,7 +61,8 @@ v2 参数（建议放 Params，默认值供讨论）：
 | `handling_sec_per_bike` | 30 | 每辆单车装或卸的耗时 |
 | `horizon_min` | 30 | 已有，预测窗口 |
 | `auto_dispatch_interval_min` | 15 | A 触发自动检查的间隔；B 每次都重新预测完整窗口，窗口重叠、不累加 |
-| `route_method` | `nearest_neighbor` | `none` / `pair_greedy` / `pair_min_cost_flow` / `nearest_neighbor`（`alns` 见 B-v2算法补充） |
+| `route_method` | `nearest_neighbor` | `none` / `pair_greedy` / `pair_min_cost_flow` / `nearest_neighbor` / `alns`（见 B-v2算法补充） |
+| `alns_max_iterations` | 100 | ALNS 迭代上限；校园数据 2 车约 0.2–2 秒 |
 
 ## 3 B → A 输出 `RoutePlan`（建议）
 
@@ -95,6 +96,10 @@ v2 参数（建议放 Params，默认值供讨论）：
 - `first_full_sec`：需求水位首次超过容量的时刻，即预计开始还不进车，作为取车截止时刻。
 - `late_sec = max(0, eta_sec − deadline_sec)`；deadline 为 null 时为 0。
 - `unassigned`：运力不足没排进任何路线的缺口或盈余，供 C/E 显示“车队全忙”。
+- `objective`（B 内部评价口径，所有方法共用）：`{total, unmet, late_bike_min, travel_min, end_load}`，
+  total = 未满足缺口/溢出 ×100 + 晚到辆·分钟 + 行驶车·分钟 + 末尾带载 ×100。仅供实验和展示，A 不依赖。
+- `search`（仅 `method=alns`）：`{iterations, evaluations, initial_cost, best_cost, baseline_cost, used,
+  destroy_weights, repair_weights}`；`used` 为 `alns` 或 `nearest_neighbor`（ALNS 未改进时保留基线结果）。
 
 ## 4 执行口径（需与 A 确认）
 

@@ -187,9 +187,18 @@ def test_none_method_has_no_stops():
     assert {"station_id": "V", "action": "dropoff", "quantity": 13} in plan["unassigned"]
 
 
-def test_alns_not_implemented_yet_and_unknown_method():
-    with pytest.raises(NotImplementedError):
-        service.plan_routes(context(base_stations(), method="alns"), GraphNetwork(EDGES))
+def test_alns_never_worse_than_nearest_neighbor_and_reports_search():
+    fleet = [truck("t1", at="S"), truck("t2", at="A")]
+    nn = service.plan_routes(context(base_stations(), [dispersal_event()], fleet=fleet), GraphNetwork(EDGES))
+    ctx = context(base_stations(), [dispersal_event()], fleet=fleet, method="alns")
+    plan = service.plan_routes(ctx, GraphNetwork(EDGES))
+    assert plan["objective"]["total"] <= nn["objective"]["total"] + 1e-9
+    assert plan["search"]["baseline_cost"] == nn["objective"]["total"]
+    assert plan["search"]["used"] in ("alns", "nearest_neighbor")
+    assert service.plan_routes(ctx, GraphNetwork(EDGES)) == plan
+
+
+def test_unknown_method():
     with pytest.raises(ValueError):
         service.plan_routes(context(base_stations(), method="magic"), GraphNetwork(EDGES))
 
