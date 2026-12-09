@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { api, message, mockMode } from '../api'
+import { api, message } from '../api'
 import { algorithmNames, clock, runError, scenarioError } from '../domain'
 import { useConfig } from '../stores/config'
 import { useRuntime } from '../stores/runtime'
@@ -152,9 +152,8 @@ function remove() {
     <ParamsFields v-model="shownInput.params" :disabled="locked" />
     <div class="flow-setting">
       <label class="check"><input type="checkbox" :checked="session ? !!session.campusFlow?.autoDispatch : config.autoDispatch"
-        :disabled="locked || !mockMode" @change="config.autoDispatch = ($event.target as HTMLInputElement).checked" />自动调度</label>
+        :disabled="locked" @change="config.autoDispatch = ($event.target as HTMLInputElement).checked" />自动调度</label>
       <span v-if="session?.campusFlow">每 {{ session.campusFlow.checkIntervalSec / 60 }} 分钟检查供需</span>
-      <span v-else-if="!mockMode">当前后端尚未接入自动调度</span>
       <span v-else>每 15 分钟检查供需，使用本次选择的调度策略</span>
     </div>
     <div v-if="!session" class="form-footer">

@@ -23,10 +23,36 @@ from app.engine.errors import DomainError
 from app.models import tables as t
 from app.network import NetworkService
 from app.dispatch import DispatchService
+from app.dispatch.v2_adapter import V2DispatchService, make_engine_planner
 from app.experiments import ExperimentRunner
 from app.services.store import Store, listed
 from app.services.runtime import RunManager
-from app.services.validation import SCHEMA
+from app.services.runtime_v2 import V2RunService
+from app.services.v2_events import build_day_events, public_events
+from app.services.validation import SCHEMA, validate
+
+ALGORITHM_TO_METHOD = {'none': 'none', 'greedy': 'nearest_neighbor',
+                       'min_cost_flow': 'pair_min_cost_flow'}
+VEHICLE_DEPOTS = [('vehicle-001', 'M01'), ('vehicle-002', 'E01')]
+
+
+def public_v2_state(raw):
+    """Freeze A's internal v2 snapshot into the additive 1.1.0 public State + campusFlow."""
+    state = deepcopy(raw)
+    state.pop('draft_schema', None)
+    state['contract_version'] = '1.1.0'
+    state['v2_schema'] = '1.2.0'
+    context, fleet = state.get('context', {}), state.get('fleet', {})
+    state['campusFlow'] = {
+        'autoDispatch': bool(context.get('auto_dispatch', False)),
+        'checkIntervalSec': int(context.get('check_interval_sec', 900)),
+        'vehicles': [{'id': v['id'], 'position': v['position'], 'capacity': v['capacity'],
+                      'cargo': v['cargo'], 'status': v['status']}
+                     for v in fleet.get('vehicles', [])],
+        'queued': len(fleet.get('queue', [])),
+        'events': public_events(state.get('events', []), {}),
+    }
+    return state
 
 
 def body_schema(name):
@@ -47,12 +73,32 @@ def create_app(*, database_url=None, data_profile=None, network_factory=None,
         store = Store(url)
         try:
             store.bootstrap(directory, profile)
+
+            def query_factory(config):
+                # D's closure-aware service; A calls it with keyword closed_edge_ids.
+                network = NetworkService(deepcopy(config['network']), deepcopy(config['stations']),
+                                         snap_tolerance_px=store.metadata['snap_tolerance_px'])
+                return lambda source, destination, *, closed_edge_ids: network.route_with_closures(
+                    source, destination, frozenset(closed_edge_ids))
+
+            def planner(view):
+                # B's adapter plans multi-stop routes from A's planner view.
+                method = ALGORITHM_TO_METHOD.get(view['state']['algorithm'], 'nearest_neighbor')
+                if method == 'none':
+                    return []
+                return make_engine_planner(method, seed=view['state']['context']['seed'],
+                                           handling_sec_per_bike=6)(view)
+
             manager = RunManager(store, network_factory or NetworkService, dispatch_factory or DispatchService,
                                  runner_factory or ExperimentRunner, auto_advance=auto_advance)
+            flow = V2RunService(store, query_factory, V2DispatchService, planner=planner,
+                                auto_advance=auto_advance)
             application.state.store, application.state.manager = store, manager
+            application.state.v2 = flow
             try:
                 yield
             finally:
+                flow.close()
                 manager.close()
         finally:
             store.close()
@@ -113,6 +159,10 @@ def create_app(*, database_url=None, data_profile=None, network_factory=None,
 
     @application.get(prefix + '/runtime')
     def runtime(request: Request):
+        flow = request.app.state.v2
+        with flow.lock:
+            if flow.mode != 'idle':
+                return {'mode': 'interactive', 'run_id': flow.run_id, 'batch_id': None}
         return manager(request).runtime()
 
     @application.get(prefix + '/map')
@@ -164,6 +214,21 @@ def create_app(*, database_url=None, data_profile=None, network_factory=None,
         m = manager(request)
         with m.lock:
             return m.store.scenario(identifier)
+
+    @application.post(prefix + '/scenarios/merge/preview')
+    def merge_preview(request: Request, value: dict = Body(...)):
+        return request.app.state.v2.scenarios.preview(
+            value.get('source_ids'), value.get('start_minute'), value.get('duration_min'))
+
+    @application.post(prefix + '/scenarios/merge', status_code=201)
+    def merge_create(request: Request, value: dict = Body(...)):
+        m = manager(request)
+        with m.lock:
+            m.idle()
+            return request.app.state.v2.scenarios.create(
+                identifier=value.get('id'), name=value.get('name'), source_ids=value.get('source_ids'),
+                start_minute=value.get('start_minute'), duration_min=value.get('duration_min'),
+                source_fingerprint=value.get('source_fingerprint'))
 
     @application.post(prefix + '/scenarios', status_code=201, openapi_extra=body_schema('Scenario'))
     def create_scenario(request: Request, value: dict = Body(...)):
@@ -222,30 +287,87 @@ def create_app(*, database_url=None, data_profile=None, network_factory=None,
             m.store.delete_config(identifier)
         return Response(status_code=204)
 
+    @application.post(prefix + '/v2/runs', status_code=201, openapi_extra=body_schema('RunRequest'))
+    def create_v2_run(request: Request, value: dict = Body(...)):
+        payload = deepcopy(value)
+        flow_options = payload.pop('options', {})
+        if not isinstance(flow_options, dict):
+            raise DomainError('VALIDATION_ERROR', 'options 必须为对象', status=422)
+        auto_dispatch = flow_options.get('auto_dispatch', False)
+        if type(auto_dispatch) is not bool:
+            raise DomainError('VALIDATION_ERROR', 'options.auto_dispatch 必须为布尔值', status=422)
+        validate('RunRequest', payload)
+        m, flow = manager(request), request.app.state.v2
+        with m.lock:
+            m.idle()
+            snapshot, _ = m.snapshot_config(payload)
+            options = {'auto_dispatch': auto_dispatch, 'check_interval_sec': 900,
+                       'load_sec_per_bike': 6, 'unload_sec_per_bike': 6}
+            events, _ = build_day_events(m.store, snapshot['scenario'], profile,
+                                         snapshot['params']['step_sec'])
+            if events:
+                options['events'] = events
+            if profile == 'campus':
+                options['vehicles'] = [{'id': vehicle_id, 'capacity': 20, 'station_id': station_id}
+                                       for vehicle_id, station_id in VEHICLE_DEPOTS]
+            result = flow.start(payload['request_id'], snapshot, options=options)
+        return public_v2_state(result)
+
     @application.post(prefix + '/runs', status_code=201, openapi_extra=body_schema('RunRequest'))
     def create_run(request: Request, value: dict = Body(...)):
+        flow = request.app.state.v2
+        with flow.lock:
+            if flow.mode != 'idle':
+                raise DomainError('BUSY', 'v2运行占用运行槽', status=409)
         return manager(request).start_run(value)
+
+    def flow_snapshot(request, identifier):
+        flow = request.app.state.v2
+        with flow.lock:
+            if identifier in flow.engines:
+                return public_v2_state(flow.engines[identifier].snapshot())
+        return None
 
     @application.get(prefix + '/runs/{identifier}/state')
     def state(identifier: str, request: Request):
-        return manager(request).state(identifier)
+        snapshot = flow_snapshot(request, identifier)
+        return snapshot if snapshot is not None else manager(request).state(identifier)
 
     @application.post(prefix + '/runs/{identifier}/control', openapi_extra=body_schema('Control'))
     def control(identifier: str, request: Request, value: dict = Body(...)):
+        flow = request.app.state.v2
+        with flow.lock:
+            if identifier in flow.engines:
+                result = flow.control(identifier, value)
+                return result if 'mode' in result else public_v2_state(result)
         return manager(request).control(identifier, value)
 
     @application.get(prefix + '/runs/{identifier}/supply-demand')
     def supply(identifier: str, request: Request):
+        flow = request.app.state.v2
+        with flow.lock:
+            if identifier in flow.engines:
+                return flow.engines[identifier].supply_demand()
         m = manager(request)
         with m.lock:
             return m.get_engine(identifier).supply_demand()
 
     @application.post(prefix + '/runs/{identifier}/dispatch')
     def dispatch(identifier: str, request: Request, value: dict = Body(...)):
+        flow = request.app.state.v2
+        with flow.lock:
+            if identifier in flow.engines:
+                request_id = value.get('request_id')
+                receipt = flow.engines[identifier].dispatch(request_id)
+                return {'request_id': request_id, 'tasks': [],
+                        'supply_demand': flow.engines[identifier].supply_demand(),
+                        'routes': receipt.get('route_ids', [])}
         return manager(request).dispatch(identifier, value)
 
     @application.get(prefix + '/runs/{identifier}/tasks')
     def tasks(identifier: str, request: Request):
+        if flow_snapshot(request, identifier) is not None:
+            return {'items': [], 'total': 0}
         return listed(manager(request).state(identifier)['tasks'])
 
     @application.get(prefix + '/runs')
@@ -268,8 +390,47 @@ def create_app(*, database_url=None, data_profile=None, network_factory=None,
     def batch(identifier: str, request: Request):
         return manager(request).batch(identifier)
 
+    async def flow_websocket(identifier, socket, flow):
+        await socket.accept()
+        try:
+            try:
+                state = public_v2_state(await asyncio.to_thread(flow.state, identifier))
+            except DomainError as exc:
+                await socket.send_json({'type': 'error', **exc.dto()})
+                await socket.close(code=1008)
+                return
+            await socket.send_json({'type': 'state', **state})
+            seq, last_sent = state['seq'], time.monotonic()
+            while True:
+                try:
+                    event = await asyncio.wait_for(socket.receive(), timeout=0.05)
+                    if event['type'] == 'websocket.disconnect':
+                        return
+                except asyncio.TimeoutError:
+                    pass
+                try:
+                    state = public_v2_state(await asyncio.to_thread(flow.state, identifier))
+                except DomainError:
+                    await socket.close(code=1000)
+                    return
+                immediate = state['status'] != 'running'
+                if state['seq'] > seq and (immediate or time.monotonic() - last_sent >= 1):
+                    await socket.send_json({'type': 'state', **state})
+                    seq, last_sent = state['seq'], time.monotonic()
+                if state['status'] in ('completed', 'stopped', 'aborted'):
+                    await socket.close(code=1000)
+                    return
+        except (WebSocketDisconnect, RuntimeError):
+            return
+
     @application.websocket('/ws/runs/{identifier}')
     async def websocket(identifier: str, socket: WebSocket):
+        flow = socket.app.state.v2
+        with flow.lock:
+            is_flow = identifier in flow.engines
+        if is_flow:
+            await flow_websocket(identifier, socket, flow)
+            return
         m = socket.app.state.manager
         await socket.accept()
         try:

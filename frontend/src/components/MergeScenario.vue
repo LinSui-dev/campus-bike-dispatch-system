@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ApiError, campusFlowApi, message, mockMode, retryable } from '../api'
+import { ApiError, campusFlowApi, message, retryable } from '../api'
 import { clockMinute } from '../campusFlow'
 import { fmt, inRange } from '../domain'
 import { useConfig } from '../stores/config'
@@ -18,7 +18,7 @@ const duration = ref(930)
 const preview = ref<MergePreview>()
 const pending = ref(false)
 const error = ref('')
-const formLocked = computed(() => props.locked || pending.value || !mockMode)
+const formLocked = computed(() => props.locked || pending.value)
 const input = computed(() => ({ source_ids: [...sources.value].sort(), start_minute: start.value, duration_min: duration.value }))
 watch(input, () => { preview.value = undefined; error.value = '' }, { flush: 'sync' })
 
@@ -56,7 +56,6 @@ const showTime = computed(() => inRange(start.value, 0, 1439, true) && inRange(d
 
 <template>
   <Modal title="合并已有场景" :locked="pending" @close="emit('close')">
-    <p v-if="!mockMode" class="banner warning">当前后端尚未接入场景合并接口。</p>
     <form novalidate @submit.prevent="submit(false)">
       <fieldset class="fields fields-2" :disabled="formLocked">
         <label class="field span-all">新场景名称<input v-model="name" maxlength="128" /></label>

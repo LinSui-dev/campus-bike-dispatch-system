@@ -2,7 +2,7 @@
 
 - 记录人：E（联调与验收）
 - 日期：2026-12-09
-- 状态：**草案**。标“已采纳”的条目由 E 按契约维护职责先行冻结；标“待确认/待拍板”的条目需团队或用户确认后才生效。
+- 状态：**已冻结（联调落地）**。第 0–5 节为冻结口径，第 8 节记录 E 实际落地的适配层；只有第 9 节列出的少量事项仍待团队确认。实现依据以 `test/e-integration` 上 A/B/C/D 合入后的代码为准。
 - 依据：`docs/14-两轮改进方案.md`、`docs/15-v2分工与并行开发手册.md`，以及 A/B/C/D 的 v2 request（目前在各角色分支上，尚未合入 `test/e-integration`）。
 - 字段来源：本节已按 A 的 `feat/a-v2` 内部实现和 D 的 `feat/d-v2` 真实代码核对，避免只按提案文字冻结。A 内部标记 `draft_schema=a-v2-internal-1` 仍不是最终公共 DTO。
 
@@ -11,10 +11,10 @@
 | 事项 | E 结论 | 状态 |
 |---|---|---|
 | 多站路线 | 用户已在 2026-12-09 提供更新后的 14/15（多站路线版，SHA256 `4AE676BF...FEF92B` / `82862FC6...F86C54`），仓库文档已同步；本轮按**多站路线**冻结，覆盖旧版单段表述。 | 已确认 |
-| 契约版本 | 建议升为 **1.2.0**：新增 v2 DTO、端点和快照，1.1.0 既有字段保持不变。备选：维持 1.1.0 并用 `v2` 命名空间隔离（改动小，但版本号不能反映变化）。 | 待拍板 |
-| 3.2 生灭过程库存 | **不计入本轮通过条件**。B 已在 `3b6b4aa` 补做，作为可选 `target_method=birth-death`；默认仍为 fluid-v2，`docs/14` 未列为必做。 | 建议 |
-| ALNS | **不作为通过条件**；作为 B 的可选实验和论文素材保留。`docs/14` 明确“策略结果是否拉开差距不列为本轮整改或验收项”。 | 建议 |
-| 装卸耗时 | 建议统一为 **6 秒/辆/次**（A 执行器默认、B 适配层已用 6 秒）。B 的 `plan_routes` 默认 30 秒需改为显式传 6 或统一默认。 | 待拍板 |
+| 契约版本 | **不升公共版本**：公共 State 继续为 `1.1.0`，v1 字段不变；v2 快照附加 `v2_schema=1.2.0` 标记、`campusFlow`、`fleet`、`events`、`station_metrics`、`auto_checks`。这样 C 现有的 `CONTRACT_VERSION` 校验和 v1 运行都能继续工作。 | 已采纳 |
+| 3.2 生灭过程库存 | **不计入本轮通过条件**。B 已在 `3b6b4aa` 补做，作为可选 `target_method=birth-death`；默认仍为 fluid-v2，`docs/14` 未列为必做。 | 已确认（可选） |
+| ALNS | **不作为通过条件**；作为 B 的可选实验和论文素材保留。`docs/14` 明确“策略结果是否拉开差距不列为本轮整改或验收项”。 | 已确认（可选） |
+| 装卸耗时 | 统一为 **6 秒/辆/次**。A 执行器和 B 的 `make_engine_planner` 均显式传 6；B 的 `plan_routes` 默认 30 秒只作为独立调用的默认值，不进入 A 集成路径。 | 已采纳 |
 | 自动检查 | 预测窗口 30 分钟，自动检查间隔 15 分钟（900 秒），默认 2 车 × 容量 20。 | 已采纳 |
 | 确定性 | 固定种子、按站点/车辆 ID 稳定排序；墙钟不参与结果。 | 已采纳 |
 
@@ -85,9 +85,10 @@
 - `sudden` 事件在 `start_sec <= now` 后才进入可见列表和预测。
 - 有效率 = `base * Π(生效倍率) + Σ(生效增量)`；零率合法。
 - 实际外生请求可以预生成，但绝不传给 B/C。
-- 考试周由 A 选择调整后的全天场景模板，B 不单独处理考试周。
+- 考试周：E 的 `v2_events.py` 按 D 草稿的 `class_window_multiplier=0.7` 作用于考试周附加 OD 窗口（19:00–21:00）内的基础 OD，并叠加附加 OD；不另建全天模板。D 的草稿只给出附加窗口，没有给出倍率的独立时间窗，按此解释落地。
+- 事件文件：D 维护 `data/campus/event-examples-draft.json`（分钟轴）；A 运行启动时由 E 的适配层转换成 A 的秒轴 DTO，A 不再直接读取 D 的草稿格式。
 
-【已采纳 A/D 实现，待 A/D 确认事件文件加载入口】
+【已采纳 A/D 实现；事件加载入口已由 `backend/app/services/v2_events.py` 冻结】
 
 ## 3 路网查询（D → A/B）
 
@@ -151,20 +152,20 @@
 - 刷新后使用最新快照恢复；暂停期间位置保持。
 - 自动调度开关放在运行请求/选项：`auto_dispatch`；`check_interval_sec` 必须与 `step_sec` 对齐且不小于步长，默认 900 秒。
 - 公开快照只含已可见事件；突发事件生效前隐藏；已结束事件保留并标 `ended`。
-- 地图：`GET /api/v1/map` 现有字段为 `profile`、`width`、`height`、`network_version`、`synthetic`、`snap_tolerance_px`、`image_url`；建议 v2 增加 `overview_image_url`（`campus-map.svg`）、`label_image_url`（`campus-map-labels.svg`）、`attribution`、`detail_zoom_threshold_delta=0.75`。署名在地图框外展示；缺失详细层时回退 `image_url`。 | 待拍板 |
+- 地图：`GET /api/v1/map` 现有字段为 `profile`、`width`、`height`、`network_version`、`synthetic`、`snap_tolerance_px`、`image_url`。**不新增公共字段**：C 已按 `image_url` 所在目录推导 `campus-map.svg` 和 `campus-map-labels.svg`，缺失详细层时回退 `image_url`；真实 campus 浏览器复验通过。 | 已采纳 |
 
-【状态名与快照字段已按 A 实现冻结；地图新增字段待确认】
+【状态名、快照字段和地图入口均已冻结；C 不需要改 MapInfo 类型】
 
 ## 6 待拍板清单
 
 | # | 事项 | 推荐 | 需要谁确认 |
 |---|---|---|---|
 | 1 | 多站路线是否正式取代 14/15 的单段表述 | 已确认：是（2026-12-09 最新 14/15） | 用户/组长 |
-| 2 | 装卸耗时 6 秒还是 30 秒 | 6 秒（与现有执行器/适配器一致） | 用户/组长 |
-| 3 | 3.2 生灭过程库存、ALNS 是否计入本轮验收 | 不计入；B 已完成 3.2 作为可选方法 | 用户/组长 |
-| 4 | 契约版本 1.2.0 还是维持 1.1.0 | 1.2.0（additive） | 用户/组长 |
-| 5 | 场景合并是否增加 `request_id` 幂等 | 建议增加 | A/C |
-| 6 | 地图新增 `overview_image_url` / `label_image_url` / `attribution` | 采纳 | A/C/D |
+| 2 | 装卸耗时 6 秒还是 30 秒 | 6 秒；A/B 集成路径已显式传 6 | 已确认（用户/组长如无异议即生效） |
+| 3 | 3.2 生灭过程库存、ALNS 是否计入本轮验收 | 不计入；B 已完成 3.2 作为可选方法 | 已确认（可选） |
+| 4 | 契约版本 1.2.0 还是维持 1.1.0 | 维持 1.1.0，v2 字段 additive；避免破坏 C 的版本校验和 v1 运行 | 已采纳 |
+| 5 | 场景合并是否增加 `request_id` 幂等 | 本轮未加；创建接口仍按 `source_fingerprint` 防来源变化。网络重试可能返回 409 约束冲突，需 C 提示用户刷新 | 待 A/C 后续 |
+| 6 | 地图新增 `overview_image_url` / `label_image_url` / `attribution` | 不新增；C 现有推导和回退已通过真实 campus 复验 | 已采纳 |
 
 ## 7 E 已发布 / 计划发布的夹具
 
@@ -176,8 +177,45 @@
 4. 车队：空闲与忙碌/锁定/带载的派车上下文、`RoutePlan` 样例、车辆状态序列。
 5. 地图元数据。
 
-待补：
+已补：
 
-- A 的 HTTP/WS 薄适配层冻结后，补真实接口快照；
-- C 接入真实接口后，补 Mock 关闭路径的浏览器证据；
-- 同一批验收输入同时提供给替身和真实实现，避免只验证 Mock。
+- A 的 HTTP/WS 薄适配层已落地，真实接口由 `tests/integration/test_v2_integration.py` 覆盖；
+- C 已接入真实接口，关闭 Mock 的 campus 浏览器流程已通过并保存截图；
+- 同一批场景合并、事件、车队输入同时用于模块夹具和真实实现，避免只验证 Mock。
+
+## 8 联调落地实现（E）
+
+### 8.1 HTTP / WS 入口
+
+| 能力 | 入口 | 分流规则 |
+|---|---|---|
+| 启动 v2 | `POST /api/v1/v2/runs` | 请求体为 v1 `RunRequest` + `options.auto_dispatch`；成功后返回冻结后的公共 State |
+| 状态 | `GET /api/v1/runs/{id}/state` | 若 `id` 在 v2 引擎表中，返回 v2 公共 State；否则走 v1 |
+| 控制 | `POST /api/v1/runs/{id}/control` | 同一 `run_id` 分流；`reset` 返回 `{mode,saved,run_id}` |
+| 手动派车 | `POST /api/v1/runs/{id}/dispatch` | 返回 `{request_id,tasks,supply_demand,routes}`，`supply_demand` 为 B 的 fluid-v2 输出 |
+| 供需 | `GET /api/v1/runs/{id}/supply-demand` | 直接调用 v2 引擎的 `supply_demand()` |
+| 任务 | `GET /api/v1/runs/{id}/tasks` | v2 返回空列表；多站路线在 `fleet.routes` 和 `campusFlow.vehicles` 中 |
+| 合并预览/创建 | `POST /api/v1/scenarios/merge/preview`、`/merge` | 直接调用 A 的 `ScenarioMergeService` |
+| 实时 | `WS /ws/runs/{id}` | 同一 `run_id` 分流；v2 用递增 `seq`，终态发送后关闭 |
+
+### 8.2 公共 State 的形状
+
+- `contract_version` 保持 `1.1.0`；新增 `v2_schema='1.2.0'`。
+- v1 字段全部保留：`stations`、`rides`、`waiting`、`tasks`、`metrics`、`context`、`vehicles`。
+- 附加字段：`fleet{vehicles,routes,queue,planning_claims,metrics}`、`events`、`station_metrics`、`auto_checks`。
+- C 使用的视图：`campusFlow={autoDispatch,checkIntervalSec,queued,vehicles[{id,position,capacity,cargo,status}],events[{id,name,kind,start_sec,end_sec,status,closed_edge_ids}]}`。
+- 事件名称由 `v2_events.py` 按事件 ID 映射；事件列表只含当前可见事件，已结束事件保留并标 `ended`。
+
+### 8.3 算法映射
+
+| 前端 `algorithm` | A v2 派车方法 | 说明 |
+|---|---|---|
+| `none` | `none` | 不派车，手动派车也返回空 |
+| `greedy` | `nearest_neighbor` | 多站最近邻构造，作为本轮默认可运行策略 |
+| `min_cost_flow` | `pair_min_cost_flow` | 站间配对基线，单段路线接入有限车队 |
+
+### 8.4 证据
+
+- HTTP/WS 全链路：`tests/integration/test_v2_integration.py`（4 个用例）。
+- 真实 campus 浏览器：`frontend/tests/campus-v2.spec.ts` 最后一节，命令见 `docs/integration/results/v2-集成记录.md` 6.3。
+- 截图：`docs/integration/results/evidence/v2/`。

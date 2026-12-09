@@ -1,0 +1,193 @@
+"""E cross-module v2 acceptance over the real HTTP adapter (D map, A engine, B dispatch, C DTO).
+
+Runs use an isolated SQLite file and drive the owner thread synchronously so the
+suite does not depend on wall-clock speed.  The browser path uses the same routes.
+"""
+from __future__ import annotations
+
+import json
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+PARAMS = {'duration_min': 930, 'step_sec': 60, 'ride_speed_kmh': 12, 'dispatch_speed_kmh': 10,
+          'speed': 60, 'horizon_min': 30, 'safety_stock': 5, 'max_dispatch': 20}
+CLOSED = {'E133', 'E134', 'E135', 'E136', 'E137', 'E138'}
+
+
+def client_for(tmp_path, profile='campus'):
+    app = create_app(data_profile=profile, database_url='sqlite:///' + (tmp_path / (profile + '.db')).as_posix(),
+                     auto_advance=False)
+    return app, TestClient(app)
+
+
+def start_v2(client, *, request_id, scenario_id='campus-class-day', params=None, algorithm='greedy',
+             auto_dispatch=True, seed=42):
+    body = {'request_id': request_id, 'scenario_id': scenario_id, 'params': dict(params or PARAMS),
+            'seed': seed, 'algorithm': algorithm, 'options': {'auto_dispatch': auto_dispatch}}
+    response = client.post('/api/v1/v2/runs', json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def advance_to(flow, run_id, sim_time_sec):
+    while True:
+        state = flow.state(run_id)
+        if state['sim_time_sec'] >= sim_time_sec or state['status'] != 'running':
+            return state
+        flow.advance()
+
+
+def finish(flow, run_id):
+    while flow.state(run_id)['status'] == 'running':
+        flow.advance()
+    return flow.state(run_id)
+
+
+def test_v2_full_day_runs_through_http_with_events_and_fleet(tmp_path):
+    app, client = client_for(tmp_path)
+    with client:
+        start = start_v2(client, request_id='e2e-full-day')
+        assert start['contract_version'] == '1.1.0'
+        assert start['v2_schema'] == '1.2.0'
+        assert len(start['fleet']['vehicles']) == 2
+        assert start['campusFlow']['autoDispatch'] is True
+        assert start['campusFlow']['checkIntervalSec'] == 900
+        assert start['campusFlow']['events'] == []          # nothing announced at 07:00
+        run_id, flow = start['run_id'], app.state.v2
+
+        announced = advance_to(flow, run_id, 30600)
+        roadwork = next(e for e in announced['events'] if e['id'] == 'event-roadwork')
+        assert roadwork['status'] == 'announced' and set(roadwork['closed_edge_ids']) == CLOSED
+
+        closed = advance_to(flow, run_id, 33000)
+        active = next(e for e in closed['events'] if e['id'] == 'event-roadwork')
+        assert active['status'] == 'active'
+        public = client.get(f'/api/v1/runs/{run_id}/state').json()
+        assert public['contract_version'] == '1.1.0'
+        shown = next(e for e in public['campusFlow']['events'] if e['id'] == 'event-roadwork')
+        assert set(shown['closed_edge_ids']) == CLOSED
+        assert shown['name'] == '跨校区道路施工'
+
+        # Fleet positions come from the engine and move; statuses are A's frozen set.
+        previous = {v['id']: tuple(v['position']) for v in public['campusFlow']['vehicles']}
+        moved = False
+        for _ in range(60):
+            flow.advance()
+            current = flow.state(run_id)
+            positions = {v['id']: tuple(v['position']) for v in current['fleet']['vehicles']}
+            assert {v['status'] for v in current['fleet']['vehicles']} <= {
+                'idle', 'empty_travel', 'loaded_travel', 'loading', 'unloading', 'blocked', 'route_waiting'}
+            if any(positions[vid] != previous[vid] for vid in positions):
+                moved = True
+                break
+            previous = positions
+        assert moved, '调度车位置在整个窗口内没有变化'
+
+        final = finish(flow, run_id)
+        assert final['status'] == 'completed' and final['sim_time_sec'] == 55800
+        events = {e['id']: e['status'] for e in final['events']}
+        assert events == {'event-activity-in': 'ended', 'event-activity-out': 'ended',
+                          'event-exam-week': 'ended', 'event-roadwork': 'ended'}
+        assert final['fleet']['metrics']['picked_quantity'] > 0
+        assert final['fleet']['metrics']['picked_quantity'] == final['fleet']['metrics']['delivered_quantity']
+        assert final['metrics']['dispatch_quantity'] == final['fleet']['metrics']['picked_quantity']
+        assert sum(row['unreachable_requests'] for row in final['station_metrics'].values()) > 0
+        assert len(final['auto_checks']) == 62
+        assert any(check.get('route_ids') for check in final['auto_checks'])
+
+        # The completed run is saved and remains readable; the runtime slot is released.
+        assert client.get('/api/v1/runtime').json() == {'mode': 'idle', 'run_id': None, 'batch_id': None}
+        assert client.get(f'/api/v1/runs/{run_id}/state').status_code == 200
+        assert app.state.v2.history(run_id)['status'] == 'completed'
+
+
+def test_v2_scenario_merge_http_contract(tmp_path):
+    _app, client = client_for(tmp_path)
+    with client:
+        request = {'source_ids': ['morning', 'lunch'], 'start_minute': 420, 'duration_min': 360}
+        preview = client.post('/api/v1/scenarios/merge/preview', json=request)
+        assert preview.status_code == 200, preview.text
+        body = preview.json()
+        assert body['source_ids'] == ['lunch', 'morning']
+        assert body['expected_requests'] > 0 and body['od_demands']
+
+        duplicate = client.post('/api/v1/scenarios/merge/preview',
+                                json={**request, 'source_ids': ['morning', 'morning']})
+        assert duplicate.status_code == 400 and duplicate.json()['code'] == 'DUPLICATE_SOURCE'
+        outside = client.post('/api/v1/scenarios/merge/preview',
+                              json={'source_ids': ['lunch'], 'start_minute': 0, 'duration_min': 30})
+        assert outside.status_code == 400 and outside.json()['code'] == 'OUT_OF_RANGE'
+
+        created = client.post('/api/v1/scenarios/merge', json={
+            'id': 'e2e-merged', 'name': 'E2E 合并', **request,
+            'source_fingerprint': body['source_fingerprint']})
+        assert created.status_code == 201, created.text
+        assert created.json()['id'] == 'e2e-merged' and created.json()['is_preset'] is False
+        ids = {item['id'] for item in client.get('/api/v1/scenarios').json()['items']}
+        assert 'e2e-merged' in ids
+
+        stale = client.post('/api/v1/scenarios/merge', json={
+            'id': 'e2e-stale', 'name': 'x', **request, 'source_fingerprint': '0' * 64})
+        assert stale.status_code == 409 and stale.json()['code'] == 'SOURCE_CHANGED'
+
+
+def test_v2_control_stream_and_reset(tmp_path):
+    app, client = client_for(tmp_path)
+    with client:
+        params = dict(PARAMS, duration_min=30)
+        start = start_v2(client, request_id='e2e-control', scenario_id='morning', params=params,
+                         algorithm='min_cost_flow', auto_dispatch=False)
+        run_id = start['run_id']
+        assert client.get('/api/v1/runtime').json()['run_id'] == run_id
+
+        with client.websocket_connect(f'/ws/runs/{run_id}') as socket:
+            first = socket.receive_json()
+            assert first['type'] == 'state' and first['run_id'] == run_id
+
+        paused = client.post(f'/api/v1/runs/{run_id}/control', json={'action': 'pause'})
+        assert paused.status_code == 200 and paused.json()['status'] == 'paused'
+        frame = paused.json()['sim_time_sec']
+        app.state.v2.advance()
+        assert client.get(f'/api/v1/runs/{run_id}/state').json()['sim_time_sec'] == frame
+
+        speed = client.post(f'/api/v1/runs/{run_id}/control', json={'action': 'speed', 'value': 600})
+        assert speed.json()['context']['current_speed'] == 600
+        resumed = client.post(f'/api/v1/runs/{run_id}/control', json={'action': 'resume'})
+        assert resumed.json()['status'] == 'running'
+
+        supply = client.get(f'/api/v1/runs/{run_id}/supply-demand')
+        assert supply.status_code == 200 and supply.json()['estimator_version'] == 'fluid-v2'
+        manual = client.post(f'/api/v1/runs/{run_id}/dispatch', json={'request_id': 'manual-1'})
+        assert manual.status_code == 200 and manual.json()['request_id'] == 'manual-1'
+        assert supply.json()['now_sec'] <= manual.json()['supply_demand']['now_sec']
+
+        busy = client.post('/api/v1/v2/runs', json={
+            'request_id': 'e2e-control-2', 'scenario_id': 'morning', 'params': params,
+            'seed': 42, 'algorithm': 'greedy', 'options': {'auto_dispatch': True}})
+        assert busy.status_code == 409 and busy.json()['code'] == 'BUSY'
+
+        stopped = client.post(f'/api/v1/runs/{run_id}/control', json={'action': 'stop'})
+        assert stopped.status_code == 200 and stopped.json()['status'] == 'stopped'
+        assert app.state.v2.history(run_id)['status'] == 'stopped'
+        assert client.get('/api/v1/runtime').json()['mode'] == 'idle'
+
+        reset = client.post(f'/api/v1/runs/{run_id}/control', json={'action': 'reset', 'save': False})
+        assert reset.json() == {'mode': 'idle', 'saved': True, 'run_id': run_id}
+        assert client.get('/api/v1/runtime').json()['mode'] == 'idle'
+        assert client.get(f'/api/v1/runs/{run_id}/state').status_code == 404
+
+
+def test_v2_fixture_profile_matches_browser_contract(tmp_path):
+    _app, client = client_for(tmp_path, profile='fixture')
+    with client:
+        scenario = client.get('/api/v1/scenarios').json()['items'][0]
+        params = dict(PARAMS, duration_min=scenario['duration_min'])
+        start = start_v2(client, request_id='e2e-fixture', scenario_id=scenario['id'], params=params,
+                         auto_dispatch=False)
+        assert start['contract_version'] == '1.1.0'
+        assert len(start['campusFlow']['vehicles']) == 2
+        assert start['campusFlow']['events'] == []
+        assert start['campusFlow']['autoDispatch'] is False
+        assert json.loads(json.dumps(start)) == start     # pure JSON DTO, no Python objects

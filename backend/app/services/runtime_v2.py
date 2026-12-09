@@ -109,6 +109,17 @@ class V2RunService:
         with self.lock:
             return self._engine(run_id).snapshot()
 
+    def dispatch(self,run_id,request_id):
+        with self.lock:
+            engine=self._engine(run_id)
+            result=engine.dispatch(request_id)
+            self._sample(engine)
+            return result
+
+    def supply_demand(self,run_id):
+        with self.lock:
+            return self._engine(run_id).supply_demand()
+
     def routes(self,run_id,request_id,plans):
         with self.lock:
             engine=self._engine(run_id)

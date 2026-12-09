@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { useConfig } from '../stores/config'
 import { useRuntime } from '../stores/runtime'
 import { algorithmNames, clock, inRange, paramFields, paramKeys, runError, statusNames } from '../domain'
-import { mockMode } from '../api'
 import Modal from './Modal.vue'
 
 defineProps<{ showScenarioPicker?: boolean }>()
@@ -23,7 +22,7 @@ const status = computed(() => {
 watch(() => run.active?.context.current_speed, value => { if (value !== undefined) speed.value = value }, { immediate: true })
 async function start() {
   formError.value = runError(config.draft, config.scenarios, config.stations)
-  if (!formError.value) await run.start(structuredCloneInput(), mockMode && config.autoDispatch ? { auto_dispatch: true } : undefined)
+  if (!formError.value) await run.start(structuredCloneInput(), { auto_dispatch: config.autoDispatch })
 }
 const structuredCloneInput = () => ({ ...config.draft, params: { ...config.draft.params } })
 function setSpeed() {

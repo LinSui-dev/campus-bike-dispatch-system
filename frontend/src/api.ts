@@ -68,10 +68,9 @@ export const api = {
   scenarios: resource<D.Scenario, D.Scenario, D.ScenarioPatch>('/scenarios'),
   configs: resource<D.Config, D.Config, Partial<Omit<D.Config, 'id'>>>('/configs'),
   replaceOD: (id: string, od_demands: D.OD[]) => send<D.Scenario>('PUT', idPath('/scenarios', id) + '/od', { od_demands }),
-  start: (body: D.RunRequest, options?: FlowOptions) =>
-    options && !mockMode
-      ? Promise.reject<FlowState>(new ApiError(501, 'V2_UNAVAILABLE', '当前后端尚未接入自动调度。'))
-      : send<FlowState>('POST', '/runs', options ? { ...body, fixture_options: options } : body),
+  start: (body: D.RunRequest, options?: FlowOptions) => mockMode
+    ? send<FlowState>('POST', '/runs', options ? { ...body, fixture_options: options } : body)
+    : send<FlowState>('POST', '/v2/runs', { ...body, options: options ?? { auto_dispatch: false } }),
   state: (id: string) => get<FlowState>(run(id) + '/state'),
   control: (id: string, body: D.Control) => send<FlowState | D.ResetReceipt>('POST', run(id) + '/control', body),
   supply: (id: string) => get<D.SupplyDemand>(run(id) + '/supply-demand'),
@@ -86,10 +85,8 @@ export const api = {
     (await transport).stream(id, receive, disconnect),
 }
 
-// These relative routes are fixture messages. The real adapter is waiting for E's contract.
-const sendFlow = <T>(path: string, body: MergeInput | MergeCreate) => mockMode
-  ? send<T>('POST', '/fixture/merge' + path, body)
-  : Promise.reject<T>(new ApiError(501, 'V2_UNAVAILABLE', '当前后端尚未接入场景合并接口。'))
+const sendFlow = <T>(path: string, body: MergeInput | MergeCreate) => send<T>(
+  'POST', (mockMode ? '/fixture/merge' : '/scenarios/merge') + path, body)
 export const campusFlowApi = {
   preview: (body: MergeInput) => sendFlow<MergePreview>('/preview', body),
   create: (body: MergeCreate) => sendFlow<D.Scenario>('', body),
