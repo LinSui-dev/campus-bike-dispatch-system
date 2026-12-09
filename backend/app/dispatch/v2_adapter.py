@@ -43,6 +43,7 @@ def to_engine_plans(plan: dict[str, Any], prefix: str) -> list[dict[str, Any]]:
 def make_engine_planner(method: str = "nearest_neighbor", *, seed: int = 0,
                         handling_sec_per_bike: float = DEFAULT_HANDLING_SEC,
                         alns_max_iterations: int | None = None, overflow_weight: float | None = None,
+                        target_method: str = "fluid-v2", bd_tolerance: float | None = None,
                         log: list | None = None) -> Callable:
     if method not in ROUTE_METHODS:
         raise ValueError(f"未知路线方法: {method}")
@@ -56,6 +57,9 @@ def make_engine_planner(method: str = "nearest_neighbor", *, seed: int = 0,
         now = int(state["sim_time_sec"])
         params["handling_sec_per_bike"] = handling_sec_per_bike
         params["unreachable_od"] = "skip"     # 修路可能让部分 OD 断开：执行方记失败、不取车
+        params["target_method"] = target_method
+        if bd_tolerance is not None:
+            params["bd_tolerance"] = bd_tolerance
         if overflow_weight is not None:
             params["overflow_weight"] = overflow_weight
         if alns_max_iterations is not None:

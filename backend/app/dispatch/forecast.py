@@ -45,6 +45,8 @@ class StationForecast:
     max_level: float = 0.0                  # 水位最高点
     # 逐步轨迹：(时刻, 预计实际库存, 预计在途预留)，时刻含 now，step 对齐
     path: tuple[tuple[int, float, float], ...] = ()
+    # 逐步流量：((本步潜在借车, 本步计划还车), ...)，每项对应 [now+k·step, now+(k+1)·step)，供生灭过程用
+    flows: tuple[tuple[float, float], ...] = ()
 
     def stock_at(self, t: int) -> float:
         """t 时刻（取不晚于 t 的最近一步）预计实际库存；早于起点用起点，晚于窗口用末值。"""
@@ -134,6 +136,9 @@ class FluidForecaster:
         self.first_shortage: dict[str, int | None] = dict.fromkeys(self.ids)
         self.first_full: dict[str, int | None] = dict.fromkeys(self.ids)
         self.paths: dict[str, list[tuple[int, float, float]]] = {sid: [] for sid in self.ids}
+        self.flows: dict[str, list[tuple[float, float]]] = {sid: [] for sid in self.ids}
+        self._step_borrow: dict[str, float] = defaultdict(float)
+        self._step_return: dict[str, float] = defaultdict(float)
         self._record_levels(self.now)
 
         # 只保留起终点都有效的 OD，按 (起点, 终点) 排序
@@ -214,6 +219,7 @@ class FluidForecaster:
         for station_id, amount, planned in sorted(self.ride_arrivals.pop(t, [])):
             if planned:
                 self.level[station_id] += amount
+                self._step_return[station_id] += amount
             self._try_return(station_id, amount, t, redirected)
         for station_id in sorted(previous_waiting):
             self._try_return(station_id, previous_waiting[station_id], t, redirected)
@@ -232,6 +238,7 @@ class FluidForecaster:
         for origin in sorted(potentials):
             wanted = sum(amount for _, amount in potentials[origin])
             self.borrow[origin] += wanted
+            self._step_borrow[origin] += wanted
             self.level[origin] -= wanted
             available = max(0.0, self.stock[origin])
             served_total = min(available, wanted)
@@ -269,13 +276,15 @@ class FluidForecaster:
             if t < self.window_end:
                 self._borrow(t)
             self._record_levels(t)
+            for sid in self.ids:
+                self.flows[sid].append((self._step_borrow.pop(sid, 0.0), self._step_return.pop(sid, 0.0)))
             t += self.step
         return {sid: StationForecast(self.borrow[sid], min(self.served[sid], self.borrow[sid]),
                                      self.returned[sid], self.min_level[sid],
                                      first_shortage_sec=self.first_shortage[sid],
                                      first_full_sec=self.first_full[sid],
                                      max_level=self.max_level[sid],
-                                     path=tuple(self.paths[sid]))
+                                     path=tuple(self.paths[sid]), flows=tuple(self.flows[sid]))
                 for sid in self.ids}
 
     @property

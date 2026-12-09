@@ -2,7 +2,7 @@ from contracts.python_interfaces import DTO, NetworkPort
 
 from . import strategies
 from .forecast import forecast
-from .supply_demand import build_supply_demand
+from .supply_demand import DEFAULT_BD_TOLERANCE, build_supply_demand
 
 
 class DispatchService:
@@ -10,7 +10,9 @@ class DispatchService:
         """流体期望预测 + 供需计算，返回 SupplyDemand，不修改输入。"""
         predicted, horizon_sec = forecast(snapshot, scenario, params, network)
         return build_supply_demand(snapshot["stations"], predicted, int(params["safety_stock"]),
-                                   int(snapshot["sim_time_sec"]), horizon_sec)
+                                   int(snapshot["sim_time_sec"]), horizon_sec,
+                                   params.get("target_method", "fluid-v2"),
+                                   float(params.get("bd_tolerance", DEFAULT_BD_TOLERANCE)))
 
     def plan(self, algorithm: str, supply_demand: DTO, network: NetworkPort,
              max_dispatch: int) -> list[DTO]:

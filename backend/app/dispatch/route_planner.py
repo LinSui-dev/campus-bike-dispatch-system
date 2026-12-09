@@ -18,7 +18,7 @@ from . import alns, strategies
 from .forecast import forecast
 from .routing import (Planner, RouteOracle, StationBook, VehicleCursor, build_nearest_neighbor,
                       build_pair_routes, pair_legs, plan_cost)
-from .supply_demand import build_supply_demand
+from .supply_demand import DEFAULT_BD_TOLERANCE, build_supply_demand
 
 ROUTE_METHODS = ("none", "pair_greedy", "pair_min_cost_flow", "nearest_neighbor", "alns")
 DEFAULT_HANDLING_SEC = 30
@@ -70,16 +70,23 @@ def station_outlook(state: Mapping[str, Any], scenario: Mapping[str, Any], param
     deficit：fluid-v2 的 demand。
     """
     predicted, horizon = forecast(state, scenario, params, network)
+    method = params.get("target_method", "fluid-v2")
     sd = build_supply_demand(state["stations"], predicted, int(params["safety_stock"]),
-                             int(state["sim_time_sec"]), horizon)
+                             int(state["sim_time_sec"]), horizon, method,
+                             float(params.get("bd_tolerance", DEFAULT_BD_TOLERANCE)))
     stations = {s["id"]: s for s in state["stations"] if s.get("active", True)}
     rows = {}
     for row in sd["stations"]:
         sid = row["station_id"]
         fc = predicted[sid]
         cap, stock = int(stations[sid]["capacity"]), int(stations[sid]["stock"])
-        overflow = max(0, math.ceil(fc.max_level - cap - 1e-9))
-        surplus = 0 if row["demand"] > 0 else max(row["supply"], min(stock, overflow))
+        if method == "birth-death":
+            # 可接受区间：高于上限的部分需要腾（计入满站目标），降到下限以内都可以给出
+            overflow = row["excess"]
+            surplus = 0 if row["demand"] > 0 else row["supply"]
+        else:
+            overflow = max(0, math.ceil(fc.max_level - cap - 1e-9))
+            surplus = 0 if row["demand"] > 0 else max(row["supply"], min(stock, overflow))
         rows[sid] = {"station_id": sid, "supply": row["supply"], "demand": row["demand"],
                      "surplus": surplus, "deficit": row["demand"], "overflow": overflow,
                      "target": row["target"],
@@ -162,7 +169,7 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
                    for s, q in sorted(book.deficit.items()) if q > 0] +
                   [{"station_id": s, "action": "pickup", "quantity": q}
                    for s, q in sorted(book.surplus.items()) if q > 0])
-    result = {"estimator_version": "fluid-v2", "method": method, "now_sec": now, "horizon_sec": horizon,
+    result = {"estimator_version": params.get("target_method", "fluid-v2"), "method": method, "now_sec": now, "horizon_sec": horizon,
               "stations": stations_out, "routes": routes, "unassigned": unassigned,
               "objective": plan_cost(book, routes)}
     if search is not None:
