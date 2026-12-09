@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useConfig } from '../stores/config'
 import { useRuntime } from '../stores/runtime'
 import { algorithmNames, clock, fmt, taskProgress } from '../domain'
+import { fleetStatus } from '../campusFlow'
 import CampusMap from '../components/CampusMap.vue'
 const config = useConfig()
 const run = useRuntime()
@@ -56,7 +57,17 @@ onUnmounted(() => run.watchSupply(false))
       </table>
     </div>
     <p v-else class="empty-state">{{ state?.algorithm === 'none' ? '无调度策略不发出运输任务。' : '暂无调度任务' }}</p>
+    <div v-if="state?.campusFlow" class="fleet-summary">
+      <div><h3>调度车队</h3><p>{{ state.campusFlow.autoDispatch ? '自动调度已开启' : '自动调度已关闭' }} · 排队 {{ state.campusFlow.queued }} 项</p></div>
+      <ul>
+        <li v-for="vehicle in state.campusFlow.vehicles" :key="vehicle.id">
+          <strong>{{ vehicle.id }}</strong> <span>{{ fleetStatus[vehicle.status] }}</span>
+          <span>{{ vehicle.cargo }} / {{ vehicle.capacity }} 辆</span>
+        </li>
+      </ul>
+    </div>
     <div v-if="config.map" class="dispatch-map"><CampusMap :info="config.map" :roads="config.roads"
-      :stations="run.currentStations" :tasks="state?.tasks" :time="state?.sim_time_sec" :task-id="selected" /></div>
+      :stations="run.currentStations" :tasks="state?.tasks" :time="state?.sim_time_sec" :task-id="selected"
+      :fleet="state?.campusFlow?.vehicles" :events="state?.campusFlow?.events" inventory /></div>
   </section>
 </template>

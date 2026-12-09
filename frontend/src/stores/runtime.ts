@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { api, ApiError, message, retryable } from '../api'
 import { CONTRACT_VERSION } from '../types'
+import type { FlowOptions, FlowState } from '../campusFlow'
 import type { BatchInput, BatchResult, Control, RunInput, Runtime, Sample, State, SupplyDemand } from '../types'
 import { useConfig } from './config'
 
@@ -12,7 +13,7 @@ const missing = (error: unknown) => error instanceof ApiError && error.status ==
 export const useRuntime = defineStore('runtime', () => {
   const config = useConfig()
   const runtime = shallowRef<Runtime>(idle)
-  const state = shallowRef<State | null>(null)
+  const state = shallowRef<FlowState | null>(null)
   const batch = shallowRef<BatchResult | null>(null)
   const supply = shallowRef<SupplyDemand | null>(null)
   const samples = shallowRef<Sample[]>([])
@@ -36,7 +37,7 @@ export const useRuntime = defineStore('runtime', () => {
   let lastSupplySeq = -1
   let showSupply = false
 
-  function accept(next: State) {
+  function accept(next: FlowState) {
     if (runtime.value.mode !== 'interactive' || next.run_id !== runtime.value.run_id) return
     if (next.contract_version !== CONTRACT_VERSION) {
       connectionError.value = '运行状态的契约版本不匹配。'
@@ -64,7 +65,7 @@ export const useRuntime = defineStore('runtime', () => {
   }
 
   async function connect(id: string, ticket: number) {
-    const buffer: State[] = []
+    const buffer: FlowState[] = []
     let synced = false
     connection.value = 'connecting'
     const socket = await api.stream(id, packet => {
@@ -95,7 +96,7 @@ export const useRuntime = defineStore('runtime', () => {
     if (connection.value === 'connecting') connection.value = 'live'
   }
 
-  async function follow(next: Runtime, initial?: State | BatchResult) {
+  async function follow(next: Runtime, initial?: FlowState | BatchResult) {
     if (next.mode === runtime.value.mode && next.run_id === runtime.value.run_id && next.batch_id === runtime.value.batch_id) return
     disconnect()
     const previous = runtime.value
@@ -207,10 +208,11 @@ export const useRuntime = defineStore('runtime', () => {
     finally { pending.value = false }
   }
 
-  function start(input: RunInput) {
+  function start(input: RunInput, options?: FlowOptions) {
     return act(async () => {
       if (busy.value) return
-      const next = await retryable('start', input, request_id => api.start({ ...input, request_id }))
+      const payload = options ? { input, options } : input
+      const next = await retryable('start', payload, request_id => api.start({ ...input, request_id }, options))
       try { await follow({ mode: 'interactive', run_id: next.run_id, batch_id: null }, next) }
       catch (err) { if (missing(err)) await reconcile(); else throw err }
     })

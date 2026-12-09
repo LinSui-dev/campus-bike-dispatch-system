@@ -146,10 +146,13 @@
   .stats-strip strong { display: block; font-size: 28px; font-weight: 690; line-height: 1.25; font-variant-numeric: tabular-nums; }
   .stats-strip small { font-size: 12px; margin-left: 4px; font-weight: 530; }
   .map-frame { position: relative; }
-  .campus-map { height: clamp(300px, 36vw, 494px); background: #e2ebed; z-index: 1; }
+  .campus-map {
+    height: clamp(300px, 36vw, 494px); min-width: 0; overflow: hidden; isolation: isolate;
+    background: #e2ebed;
+  }
   .map-frame .leaflet-bar { box-shadow: 0 2px 8px #16313c24; border: 1px solid #c4d7da; }
   .campus-map.choosing, .campus-map.choosing .leaflet-container { cursor: crosshair; }
-  .map-controls { position: absolute; z-index: 3; right: 12px; top: 12px; padding: 3px 5px 3px 8px; border: 1px solid #c4d7da; border-radius: 6px; background: #fff; }
+  .map-controls { min-height: 39px; justify-content: flex-end; padding: 4px 14px; border-top: 1px solid var(--line); }
   .map-controls .check { min-height: 30px; font-size: 12px; }
   .map-legend, .map-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; padding: 10px 14px; font-size: 12px; }
   .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
@@ -165,6 +168,43 @@
   .legend-line { width: 17px; height: 0; border-top: 2px dashed #225f9e; }
   .station-marker { width: 32px; height: 32px; display: grid; place-items: center; border: 2px solid white; border-radius: 50%; box-shadow: 0 2px 6px #19394670; color: white; font: 700 11px/1 "Segoe UI", sans-serif; }
   .station-marker.selected { outline: 3px solid #1a668e; outline-offset: 2px; }
+  .inventory-pin[data-inventory-band=empty] { --station-color: #9b3036; }
+  .inventory-pin[data-inventory-band=low] { --station-color: #9b501c; }
+  .inventory-pin[data-inventory-band=mid] { --station-color: #74601b; }
+  .inventory-pin[data-inventory-band=high] { --station-color: #26745a; }
+  .inventory-pin[data-inventory-band=full] { --station-color: #135c66; }
+  .fleet-pin { position: relative; }
+  .fleet-pin span {
+    position: absolute; inset: 1px 0 3px; border: 2px solid white; border-radius: 4px 8px 4px 4px;
+    background: linear-gradient(90deg, #4c3e84 0 66%, white 66% 71%, #4c3e84 71%);
+    box-shadow: 0 2px 5px #1d394668;
+  }
+  .fleet-pin span::after {
+    content: ""; position: absolute; left: 4px; bottom: -4px; width: 7px; height: 7px;
+    border-radius: 50%; background: #221c43; box-shadow: 14px 0 #221c43;
+  }
+  .legend-dot.fleet { --station-color: #4c3e84; width: 15px; border-radius: 2px 4px 2px 2px; }
+  .legend-line.closure { border-color: #ab3038; }
+  .map-legend .map-source { max-width: 100%; }
+  .event-detail { display: block; margin-top: 2px; }
+  .fleet-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; padding: 14px 17px; border-top: 1px solid var(--line); }
+  .fleet-summary p, .fleet-summary li span { color: var(--muted); font-size: 12px; }
+  .fleet-summary ul { display: grid; gap: 5px; list-style: none; padding: 0; margin: 0; }
+  .fleet-summary li { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+  .quick-scenario { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); }
+  .quick-scenario select { max-width: min(225px, 60vw); }
+  .flow-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 10px; color: var(--muted); }
+  .form-panel > .flow-setting { padding: 0 17px 13px; }
+  .flow-setting .check { color: var(--ink); font-weight: 650; }
+  .merge-window, .merge-preview > * + * { margin-top: 9px; }
+  .merge-window { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .merge-sources { margin-block: 13px; max-height: 150px; overflow: auto; border-block: 1px solid var(--line); }
+  .merge-sources legend { padding-right: 7px; font-weight: 680; }
+  .merge-option { display: flex; align-items: center; gap: 8px; padding: 5px 2px; cursor: pointer; }
+  .merge-option small { display: block; font-variant-numeric: tabular-nums; }
+  .merge-table { max-height: 200px; margin-top: 5px; }
+  .merge-table thead { position: sticky; top: 0; }
+  .merge-table th, .merge-table td { padding: 7px 8px; }
   .campus-row { padding: 10px 17px 14px; border-top: 1px solid var(--line); }
   .campus-row span { font-size: 12px; }
   .campus-total { margin-top: 5px; font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
