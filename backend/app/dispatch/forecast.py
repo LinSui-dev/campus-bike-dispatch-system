@@ -91,6 +91,8 @@ class FluidForecaster:
         self.network = network
         self.step = int(params["step_sec"])
         self.speed_kmh = float(params["ride_speed_kmh"])
+        # v1 约定：OD 不可达即报错；v2（修路可能断开）传 unreachable_od="skip"，跳过不可达 OD
+        self.skip_unreachable = params.get("unreachable_od") == "skip"
         self.now = int(snapshot["sim_time_sec"])
         self.window_end = min(self.now + int(params["horizon_min"]) * 60, int(snapshot["duration_sec"]))
 
@@ -222,7 +224,9 @@ class FluidForecaster:
         potentials: dict[str, list[tuple[Mapping[str, Any], float]]] = defaultdict(list)
         for od in self.ods:
             amount = od["rate_per_min"] * multiplier_integral(od["periods"], t, bucket_end) / 60.0
-            if amount > EPS:
+            # 不可达 OD（如修路断开）：执行方记为借车失败且不取走车辆，补车也无济于事，预测中跳过
+            if amount > EPS and not (self.skip_unreachable and
+                                     self._distance(od["origin_id"], od["destination_id"]) is None):
                 potentials[od["origin_id"]].append((od, amount))
 
         for origin in sorted(potentials):

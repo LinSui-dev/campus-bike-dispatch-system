@@ -101,6 +101,21 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
     capacity = {s["id"]: int(s["capacity"]) for s in state["stations"] if s.get("active", True)}
 
     book = StationBook(rows, predicted, capacity)
+    exec_opts = ctx.get("execution") or {}
+    claims = exec_opts.get("claims") or {}
+    for sid, q in (claims.get("pickup") or {}).items():    # 执行方已承诺、尚未完成的取送：不再重复安排
+        if sid in book.surplus:
+            book.surplus[sid] = max(0, book.surplus[sid] - int(q))
+    for sid, q in (claims.get("dropoff") or {}).items():
+        if sid in book.deficit:
+            book.deficit[sid] = max(0, book.deficit[sid] - int(q))
+    if exec_opts.get("hard_caps"):
+        stations = {s["id"]: s for s in state["stations"] if s.get("active", True)}
+        book.hard_pickup = {sid: max(0, int(st["stock"]) - int((claims.get("pickup") or {}).get(sid, 0)))
+                            for sid, st in stations.items()}
+        book.hard_dropoff = {sid: max(0, int(st["capacity"]) - int(st["stock"]) - int(st.get("reserved_inbound", 0))
+                                      - int((claims.get("dropoff") or {}).get(sid, 0)))
+                             for sid, st in stations.items()}
     fleet = sorted(ctx.get("fleet") or [], key=lambda v: v["id"])
     for vehicle in fleet:  # 锁定停靠点由 A 执行：先从余量中扣除，避免重复占用
         locked = vehicle.get("locked_stop")
@@ -112,9 +127,11 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
                 book.deficit[sid] = max(0, book.deficit[sid] - q)
 
     oracle = RouteOracle(network, int(params["step_sec"]), float(params["dispatch_speed_kmh"]),
-                         visible_closures(events, now))
+                         visible_closures(events, now), timed=bool(exec_opts.get("timed_network")))
+    budget = exec_opts.get("pickup_budget")
     planner = Planner(oracle, book, now, now + horizon,
-                      float(params.get("handling_sec_per_bike", DEFAULT_HANDLING_SEC)))
+                      float(params.get("handling_sec_per_bike", DEFAULT_HANDLING_SEC)),
+                      None if budget is None else int(budget))
     cursors = [VehicleCursor(v["id"], int(v["capacity"]), v["station_id"],
                              max(now, int(v["available_sec"])), int(v["load"])) for v in fleet]
 
@@ -123,7 +140,8 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
         for cursor in cursors:
             planner.unload(cursor)
     elif method in ("nearest_neighbor", "alns"):
-        template = Planner(oracle, book.clone(), planner.now, planner.window_end, planner.handling)
+        template = Planner(oracle, book.clone(), planner.now, planner.window_end, planner.handling,
+                           planner.pickup_budget)
         templates = copy.deepcopy(cursors)
         build_nearest_neighbor(planner, cursors)
         if method == "alns":

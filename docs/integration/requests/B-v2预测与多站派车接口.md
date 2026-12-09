@@ -135,3 +135,18 @@ v2 参数（建议放 Params，默认值供讨论）：
 2. 车队空闲、车队全忙、带 `locked_stop` 与带载车辆各一份；
 3. 小路网封路后绕行与断连各一份；
 4. 一份 `RoutePlan` 样例供 A、C 做替身。
+
+## 8 与 A 内部草案（feat/a-v2）的对接（B 已实现，待 E 冻结）
+
+A 的 `CampusFlowEngine(planner=...)` 已给出规划端口，B 按 A 的草案适配，不要求 A 改动：
+
+- 入口：`app.dispatch.v2_adapter.make_engine_planner(method, seed=..., handling_sec_per_bike=6)` 返回
+  `planner(view) -> [{id, vehicle_id, stops[{station_id, action, quantity, estimated_arrival_sec}]}]`；
+  `V2DispatchService` 作为 A 的 dispatcher（每步供需采样时跳过修路断开的 OD，而不是报错）。
+- 只给空闲且没有排队路线的车规划；`planning_claims` 已承诺的取送先从盈余/缺口中扣除。
+- 取/送量同时受“当前库存/空位 − 已承诺”硬上限约束，每批取车总量 ≤ `max_dispatch`，与 A 的
+  `STALE_FLEET_PLAN` / `INVALID_FLEET_PLAN` 校验一致；卸不清的路线整条不提交。
+- 路网用 A 的 `network.route(s, d, at_sec=t)`（按出发时刻处理已知封路）；场景已由 A 叠加可见事件，B 不重复叠加。
+- 本地组合（A feat/a-v2 + D feat/d-v2 路网与全天场景 + B）全天 930 分钟、每 15 分钟检查共 62 次，
+  50 次运行中 A 没有拒收任何一批 B 的路线。
+- 需 E 确认：装卸秒数应放进 planner 可见的 params（目前 B 默认 6 秒与 A 一致）；忙碌车辆是否改用 `replan`。

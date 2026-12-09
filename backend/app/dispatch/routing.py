@@ -43,8 +43,10 @@ class RouteOracle:
     """站间行驶时间。closures 为可见封路 [(start_sec, end_sec, edge_ids)]，按出发时刻生效。"""
 
     def __init__(self, network: NetworkPort, step_sec: int, speed_kmh: float,
-                 closures: Iterable[tuple[int, int, Iterable[str]]] = ()):
+                 closures: Iterable[tuple[int, int, Iterable[str]]] = (), timed: bool = False):
+        """timed=True：network.route(s, d, at_sec=t) 自己按出发时刻处理封路（A 的 v2 路网视图），按 (s, d, t) 缓存。"""
         self.network = network
+        self.timed = timed
         self.step = int(step_sec)
         self.speed_kmh = float(speed_kmh)
         self.closures = [(int(a), int(b), frozenset(edges)) for a, b, edges in closures]
@@ -61,10 +63,12 @@ class RouteOracle:
         if source == destination:
             return 0.0
         closed = self.closed_at(depart_sec)
-        key = (source, destination, closed)
+        key = (source, destination, depart_sec if self.timed else closed)
         if key not in self._cache:
             try:
-                if closed:
+                if self.timed:
+                    result = self.network.route(source, destination, at_sec=depart_sec)
+                elif closed:
                     result = self.network.route(source, destination, closed_edges=closed)
                 else:
                     result = self.network.route(source, destination)
@@ -105,6 +109,9 @@ class StationBook:
         self.first_full = {sid: r.get("first_full_sec") for sid, r in rows.items()}
         self.overflow = {sid: int(r.get("overflow", 0)) for sid, r in rows.items()}
         self._commits: dict[str, list[tuple[int, int]]] = {sid: [] for sid in rows}
+        # 执行方按“当前库存/空位 − 已承诺”校验时的硬上限（None 表示不限）；commit 时同步扣减
+        self.hard_pickup: dict[str, int] | None = None
+        self.hard_dropoff: dict[str, int] | None = None
 
     def clone(self) -> "StationBook":
         """复制可变部分（余量与承诺），共享只读的预测轨迹。"""
@@ -115,6 +122,8 @@ class StationBook:
         other.first_shortage, other.first_full = self.first_shortage, self.first_full
         other.overflow = self.overflow
         other._commits = {sid: list(c) for sid, c in self._commits.items()}
+        other.hard_pickup = None if self.hard_pickup is None else dict(self.hard_pickup)
+        other.hard_dropoff = None if self.hard_dropoff is None else dict(self.hard_dropoff)
         return other
 
     def _checkpoints(self, sid: str, t: int) -> list[int]:
@@ -129,7 +138,8 @@ class StationBook:
         """t 时刻最多能取几辆：之后任何时刻预计库存都不能被取成负数。"""
         fc = self.forecasts[sid]
         low = min(fc.stock_at(c) + self._delta_until(sid, c) for c in self._checkpoints(sid, t))
-        return max(0, math.floor(low + EPS))
+        limit = max(0, math.floor(low + EPS))
+        return limit if self.hard_pickup is None else min(limit, self.hard_pickup.get(sid, 0))
 
     def dropoff_limit(self, sid: str, t: int) -> int:
         """t 时刻最多能送几辆：之后任何时刻预计空位都不能被占成负数。"""
@@ -137,11 +147,16 @@ class StationBook:
         cap = self.capacity[sid]
         low = min(cap - fc.stock_at(c) - fc.reserved_at(c) - self._delta_until(sid, c)
                   for c in self._checkpoints(sid, t))
-        return max(0, math.floor(low + EPS))
+        limit = max(0, math.floor(low + EPS))
+        return limit if self.hard_dropoff is None else min(limit, self.hard_dropoff.get(sid, 0))
 
     def commit(self, sid: str, t: int, delta: int) -> None:
         """delta>0 送入，<0 取走。"""
         self._commits[sid].append((t, delta))
+        if delta < 0 and self.hard_pickup is not None:
+            self.hard_pickup[sid] = self.hard_pickup.get(sid, 0) + delta
+        if delta > 0 and self.hard_dropoff is not None:
+            self.hard_dropoff[sid] = self.hard_dropoff.get(sid, 0) - delta
 
     def deadline(self, sid: str, reason: str) -> int | None:
         if reason == DEFICIT:
@@ -181,13 +196,14 @@ class Planner:
     """持有共享状态：oracle、book、时间窗与参数。各构造方法都通过 add_stop 追加停靠点。"""
 
     def __init__(self, oracle: RouteOracle, book: StationBook, now_sec: int, window_end: int,
-                 handling_per_bike: float):
+                 handling_per_bike: float, pickup_budget: int | None = None):
         self.oracle = oracle
         self.book = book
         self.now = int(now_sec)
         self.window_end = int(window_end)
         self.handling = float(handling_per_bike)
         self.step = oracle.step
+        self.pickup_budget = pickup_budget   # 本次规划取车总量上限（执行方的 max_dispatch），None 不限
 
     def eta(self, cursor: VehicleCursor, sid: str) -> int | None:
         travel = self.oracle.travel_sec(cursor.station_id, sid, cursor.time_sec)
@@ -202,6 +218,8 @@ class Planner:
             quantity = min(quantity, cursor.capacity - cursor.load, self.book.pickup_limit(sid, eta))
             if reason == SURPLUS:
                 quantity = min(quantity, self.book.surplus.get(sid, 0))
+            if self.pickup_budget is not None:
+                quantity = min(quantity, self.pickup_budget)
         else:
             quantity = min(quantity, cursor.load, self.book.dropoff_limit(sid, eta))
             if reason == DEFICIT:
@@ -210,6 +228,8 @@ class Planner:
             return None
         depart = eta + handling_sec(quantity, self.handling, self.step)
         cursor.load += quantity if action == PICKUP else -quantity
+        if action == PICKUP and self.pickup_budget is not None:
+            self.pickup_budget -= quantity
         self.book.commit(sid, eta, -quantity if action == PICKUP else quantity)
         if reason == SURPLUS:
             self.book.surplus[sid] -= quantity
