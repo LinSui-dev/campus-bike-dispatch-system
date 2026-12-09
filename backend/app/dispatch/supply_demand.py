@@ -93,22 +93,66 @@ def station_supply_demand(station: Mapping[str, Any], fc: StationForecast, safet
     }
 
 
+BD_VERSION = "birth-death-v1"
+TARGET_METHODS = ("fluid-v2", "birth-death")
+DEFAULT_BD_TOLERANCE = 0.3
+
+
+def station_supply_demand_bd(station: Mapping[str, Any], fc: StationForecast, tolerance: float,
+                             safety_stock: int = 0) -> DTO:
+    """生灭过程最优库存：target = argmin F(x)，可接受区间 [low, high] = {F ≤ F* + tolerance}。
+
+    demand：低于下限的部分（必须补）；excess：高于上限的部分（应腾位）；
+    supply：可给出量 = 当前 − max(下限, 安全库存)，降到下限时不满意度仍在容许范围内；
+    保留安全库存是为了窗口内没有需求的站不被搬空（窗口外仍可能有人借）。
+    """
+    from .birth_death import optimal_interval, unsatisfaction
+    capacity = int(station["capacity"])
+    stock = int(station["stock"])
+    reserved = int(station["reserved_inbound"])
+    effective = stock + reserved
+    f = unsatisfaction(capacity, fc.flows)
+    target, low, high = optimal_interval(f, min(effective, capacity), tolerance)
+    free_capacity = max(0, capacity - stock - reserved)
+    return {
+        "station_id": station["id"],
+        "expected_borrow": float(fc.borrow),
+        "expected_served_borrow": float(min(fc.served, fc.borrow)),
+        "expected_return": float(fc.returned),
+        "target": target,
+        "effective_stock": effective,
+        "supply": min(stock, max(0, effective - max(low, min(safety_stock, capacity)))),
+        "demand": min(free_capacity, max(0, low - effective)),
+        "excess": min(stock, max(0, effective - high)),
+        "target_low": low,
+        "target_high": high,
+        "unsatisfaction_now": f[min(effective, capacity)],
+        "unsatisfaction_best": f[target],
+    }
+
+
 def build_supply_demand(stations: Iterable[Mapping[str, Any]],
                         forecast: Mapping[str, StationForecast],
-                        safety_stock: int, now_sec: int, horizon_sec: int) -> DTO:
+                        safety_stock: int, now_sec: int, horizon_sec: int,
+                        target_method: str = "fluid-v2", tolerance: float = DEFAULT_BD_TOLERANCE) -> DTO:
     """组装完整 SupplyDemand。
 
     缺少预测的站视为无需求、无到达（最低点即当前有效库存）。
     只包含 active 站点，按 id 排序以保证输出稳定。
     """
+    if target_method not in TARGET_METHODS:
+        raise ValueError(f"未知目标库存方法: {target_method}")
     rows = []
     for station in sorted((s for s in stations if s.get("active", True)), key=lambda s: s["id"]):
         fc = forecast.get(station["id"])
         if fc is None:
             fc = StationForecast(0.0, 0.0, 0.0, float(station["stock"] + station["reserved_inbound"]))
-        rows.append(station_supply_demand(station, fc, safety_stock))
+        if target_method == "birth-death":
+            rows.append(station_supply_demand_bd(station, fc, tolerance, safety_stock))
+        else:
+            rows.append(station_supply_demand(station, fc, safety_stock))
     return {
-        "estimator_version": ESTIMATOR_VERSION,
+        "estimator_version": BD_VERSION if target_method == "birth-death" else ESTIMATOR_VERSION,
         "now_sec": int(now_sec),
         "horizon_sec": int(horizon_sec),
         "stations": rows,

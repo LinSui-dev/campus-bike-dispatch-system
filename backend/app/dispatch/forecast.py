@@ -39,6 +39,32 @@ class StationForecast:
     served: float      # 预计实际借出
     returned: float    # R
     min_level: float   # 需求水位曲线最低点
+    # ---- v2：给多站派车用的时刻与轨迹（v1 调用方可忽略） ----
+    first_shortage_sec: int | None = None   # 水位首次 < 0：预计开始借不到车（送车截止）
+    first_full_sec: int | None = None       # 水位首次 > 容量：预计开始还不进车（取车截止）
+    max_level: float = 0.0                  # 水位最高点
+    # 逐步轨迹：(时刻, 预计实际库存, 预计在途预留)，时刻含 now，step 对齐
+    path: tuple[tuple[int, float, float], ...] = ()
+    # 逐步流量：((本步潜在借车, 本步计划还车), ...)，每项对应 [now+k·step, now+(k+1)·step)，供生灭过程用
+    flows: tuple[tuple[float, float], ...] = ()
+
+    def stock_at(self, t: int) -> float:
+        """t 时刻（取不晚于 t 的最近一步）预计实际库存；早于起点用起点，晚于窗口用末值。"""
+        return _path_value(self.path, t, 1)
+
+    def reserved_at(self, t: int) -> float:
+        return _path_value(self.path, t, 2)
+
+
+def _path_value(path, t, index):
+    if not path:
+        return 0.0
+    value = path[0][index]
+    for time_sec, *values in path:
+        if time_sec > t:
+            break
+        value = (time_sec, *values)[index]
+    return value
 
 
 def multiplier_integral(periods: list[Mapping[str, Any]], start_sec: float, end_sec: float) -> float:
@@ -67,6 +93,8 @@ class FluidForecaster:
         self.network = network
         self.step = int(params["step_sec"])
         self.speed_kmh = float(params["ride_speed_kmh"])
+        # v1 约定：OD 不可达即报错；v2（修路可能断开）传 unreachable_od="skip"，跳过不可达 OD
+        self.skip_unreachable = params.get("unreachable_od") == "skip"
         self.now = int(snapshot["sim_time_sec"])
         self.window_end = min(self.now + int(params["horizon_min"]) * 60, int(snapshot["duration_sec"]))
 
@@ -104,6 +132,14 @@ class FluidForecaster:
         self.level = {sid: self.stock[sid] + self.reserved[sid] + self.waiting.get(sid, 0.0)
                       for sid in self.ids}
         self.min_level = dict(self.level)
+        self.max_level = dict(self.level)
+        self.first_shortage: dict[str, int | None] = dict.fromkeys(self.ids)
+        self.first_full: dict[str, int | None] = dict.fromkeys(self.ids)
+        self.paths: dict[str, list[tuple[int, float, float]]] = {sid: [] for sid in self.ids}
+        self.flows: dict[str, list[tuple[float, float]]] = {sid: [] for sid in self.ids}
+        self._step_borrow: dict[str, float] = defaultdict(float)
+        self._step_return: dict[str, float] = defaultdict(float)
+        self._record_levels(self.now)
 
         # 只保留起终点都有效的 OD，按 (起点, 终点) 排序
         self.ods = sorted(
@@ -183,6 +219,7 @@ class FluidForecaster:
         for station_id, amount, planned in sorted(self.ride_arrivals.pop(t, [])):
             if planned:
                 self.level[station_id] += amount
+                self._step_return[station_id] += amount
             self._try_return(station_id, amount, t, redirected)
         for station_id in sorted(previous_waiting):
             self._try_return(station_id, previous_waiting[station_id], t, redirected)
@@ -193,12 +230,15 @@ class FluidForecaster:
         potentials: dict[str, list[tuple[Mapping[str, Any], float]]] = defaultdict(list)
         for od in self.ods:
             amount = od["rate_per_min"] * multiplier_integral(od["periods"], t, bucket_end) / 60.0
-            if amount > EPS:
+            # 不可达 OD（如修路断开）：执行方记为借车失败且不取走车辆，补车也无济于事，预测中跳过
+            if amount > EPS and not (self.skip_unreachable and
+                                     self._distance(od["origin_id"], od["destination_id"]) is None):
                 potentials[od["origin_id"]].append((od, amount))
 
         for origin in sorted(potentials):
             wanted = sum(amount for _, amount in potentials[origin])
             self.borrow[origin] += wanted
+            self._step_borrow[origin] += wanted
             self.level[origin] -= wanted
             available = max(0.0, self.stock[origin])
             served_total = min(available, wanted)
@@ -215,10 +255,16 @@ class FluidForecaster:
                 arrival = t + travel_steps_sec(distance, self.speed_kmh, self.step)
                 self._schedule(self.ride_arrivals, arrival, od["destination_id"], share)
 
-    def _record_levels(self) -> None:
+    def _record_levels(self, t: int) -> None:
         for sid in self.ids:
-            if self.level[sid] < self.min_level[sid]:
-                self.min_level[sid] = self.level[sid]
+            level = self.level[sid]
+            self.min_level[sid] = min(self.min_level[sid], level)
+            self.max_level[sid] = max(self.max_level[sid], level)
+            if self.first_shortage[sid] is None and level < -EPS:
+                self.first_shortage[sid] = t
+            if self.first_full[sid] is None and level > self.capacity[sid] + EPS:
+                self.first_full[sid] = t
+            self.paths[sid].append((t, max(0.0, self.stock[sid]), self.reserved[sid]))
 
     # ---------- 主循环 ----------
 
@@ -229,10 +275,16 @@ class FluidForecaster:
             self._arrive_rides_and_waiting(t)
             if t < self.window_end:
                 self._borrow(t)
-            self._record_levels()
+            self._record_levels(t)
+            for sid in self.ids:
+                self.flows[sid].append((self._step_borrow.pop(sid, 0.0), self._step_return.pop(sid, 0.0)))
             t += self.step
         return {sid: StationForecast(self.borrow[sid], min(self.served[sid], self.borrow[sid]),
-                                     self.returned[sid], self.min_level[sid])
+                                     self.returned[sid], self.min_level[sid],
+                                     first_shortage_sec=self.first_shortage[sid],
+                                     first_full_sec=self.first_full[sid],
+                                     max_level=self.max_level[sid],
+                                     path=tuple(self.paths[sid]), flows=tuple(self.flows[sid]))
                 for sid in self.ids}
 
     @property

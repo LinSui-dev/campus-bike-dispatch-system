@@ -291,3 +291,15 @@ def test_contract_example_state_with_fixture_scenarios():
         validator.validate(sd)
         assert sd["horizon_sec"] == 1800
         assert any(row["expected_borrow"] > 0 for row in sd["stations"])
+
+
+def test_unreachable_od_skipped_when_requested():
+    """v2：修路断开的 OD 不借车、不消耗库存（执行方记为失败），结果与“只有可达 OD”完全相同。"""
+    snap = snapshot([station("teach", 10), station("dorm", 0), station("lib", 0)])
+    net = make_network({("teach", "lib"): 600})            # teach→dorm 不可达
+    skip = dict(params(), unreachable_od="skip")
+    both, _ = forecast(snap, scenario(od("teach", "dorm", 1), od("teach", "lib", 1)), skip, net)
+    only, _ = forecast(snap, scenario(od("teach", "lib", 1)), skip, net)
+    assert both == only and both["teach"].borrow > 0 and both["dorm"].returned == 0
+    with pytest.raises(NetworkError):                       # 不传时保持 v1 约定
+        forecast(snap, scenario(od("teach", "dorm", 1)), params(), net)
