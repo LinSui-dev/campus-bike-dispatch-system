@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useConfig } from '../stores/config'
 import { useRuntime } from '../stores/runtime'
 import { campusNames, metricValue, reserved, stationStatus, stock } from '../domain'
+import FlowEvents from '../components/FlowEvents.vue'
 import type { Campus, Metrics } from '../types'
 import CampusMap from '../components/CampusMap.vue'
 import Trend from '../components/Trend.vue'
@@ -47,7 +48,8 @@ const alerts = computed(() => run.currentStations.filter(station => ['empty', 'f
     <section class="panel map-panel">
       <header class="section-head"><div><h2>双校区站点地图</h2><p>{{ current ? '运行库存' : '初始库存' }} · 点击站点查看详情</p></div></header>
       <CampusMap v-if="config.map" :info="config.map" :roads="config.roads" :stations="run.currentStations"
-        :tasks="current?.tasks" :time="current?.sim_time_sec" :selected="selected" @select="selected = $event" />
+        :tasks="current?.tasks" :time="current?.sim_time_sec" :selected="selected" inventory
+        :fleet="current?.campusFlow?.vehicles" :events="current?.campusFlow?.events" @select="selected = $event" />
       <p v-else class="empty-state">暂无地图</p>
       <div v-if="selection" class="map-selection">
         <div><strong>{{ selection.name }}</strong><span>{{ campusNames[selection.campus] }}</span></div>
@@ -77,6 +79,7 @@ const alerts = computed(() => run.currentStations.filter(station => ['empty', 'f
       </div>
     </aside>
   </div>
+  <FlowEvents v-if="current?.campusFlow" :events="current.campusFlow.events" :start-minute="current.context.start_minute" />
   <div class="overview-grid lower-grid">
     <section class="panel"><header class="section-head"><h2>借还趋势</h2></header>
       <Trend :samples="current ? run.samples : []" :start="current?.context.start_minute ?? 0" />

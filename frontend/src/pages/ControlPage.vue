@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { api, message } from '../api'
+import { api, message, mockMode } from '../api'
 import { algorithmNames, clock, runError, scenarioError } from '../domain'
 import { useConfig } from '../stores/config'
 import { useRuntime } from '../stores/runtime'
 import { algorithms } from '../types'
 import type { Config, Scenario } from '../types'
 import ParamsFields from '../components/ParamsFields.vue'
+import MergeScenario from '../components/MergeScenario.vue'
 import Modal from '../components/Modal.vue'
 
 const config = useConfig()
 const run = useRuntime()
+const merging = ref(false)
 const scenario = ref<Scenario | null>(null)
 const original = computed(() => config.scenarios.find(item => item.id === scenario.value?.id))
 const savedId = ref('')
@@ -42,10 +44,6 @@ function newScenario(source?: Scenario) {
   scenario.value = { ...fields, id: crypto.randomUUID(), is_preset: false }
   error.value = notice.value = ''
 }
-function chooseRunScenario() {
-  const item = config.scenarios.find(entry => entry.id === config.draft.scenario_id)
-  if (item) config.draft.params.duration_min = item.duration_min
-}
 async function change(work: () => Promise<void>) {
   if (locked.value) return
   error.value = notice.value = ''
@@ -57,6 +55,13 @@ function updateScenario(value: Scenario) {
   config.scenarios = original.value
     ? config.scenarios.map(item => item.id === value.id ? value : item)
     : [...config.scenarios, value]
+  notice.value = '已保存 ' + value.name + '。'
+}
+function merged(value: Scenario) {
+  merging.value = false
+  config.scenarios = [...config.scenarios, value]
+  scenario.value = clone(value)
+  error.value = ''
   notice.value = '已保存 ' + value.name + '。'
 }
 function saveScenario(part: 'meta' | 'od') {
@@ -133,7 +138,7 @@ function remove() {
     <fieldset class="fields fields-4" :disabled="locked">
       <label v-if="!session" class="field">已保存配置<select v-model="savedId" @change="loadConfig">
         <option value="">自定义</option><option v-for="item in config.configs" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
-      <label class="field">运行场景<select v-model="shownInput.scenario_id" @change="chooseRunScenario">
+      <label class="field">运行场景<select :value="shownInput.scenario_id" @change="config.chooseScenario(($event.target as HTMLSelectElement).value)">
         <option v-if="session" :value="session.context.scenario_id">{{ session.context.scenario_name }}</option>
         <template v-else>
           <option value="" disabled>选择场景</option>
@@ -145,6 +150,13 @@ function remove() {
         <option v-for="item in algorithms" :key="item" :value="item">{{ algorithmNames[item] }}</option></select></label>
     </fieldset>
     <ParamsFields v-model="shownInput.params" :disabled="locked" />
+    <div class="flow-setting">
+      <label class="check"><input type="checkbox" :checked="session ? !!session.campusFlow?.autoDispatch : config.autoDispatch"
+        :disabled="locked || !mockMode" @change="config.autoDispatch = ($event.target as HTMLInputElement).checked" />自动调度</label>
+      <span v-if="session?.campusFlow">每 {{ session.campusFlow.checkIntervalSec / 60 }} 分钟检查供需</span>
+      <span v-else-if="!mockMode">当前后端尚未接入自动调度</span>
+      <span v-else>每 15 分钟检查供需，使用本次选择的调度策略</span>
+    </div>
     <div v-if="!session" class="form-footer">
       <label class="field">配置名称<input v-model="configName" maxlength="128" :disabled="locked" /></label>
       <div class="toolbar">
@@ -159,6 +171,7 @@ function remove() {
       <div class="toolbar">
         <button :disabled="locked || !original" @click="newScenario(original)">复制场景</button>
         <button :disabled="locked" @click="newScenario()">新建场景</button>
+        <button :disabled="locked || !config.scenarios.length" @click="merging = true">合并已有场景</button>
       </div>
     </header>
     <fieldset class="fields fields-4" :disabled="locked">
@@ -202,6 +215,7 @@ function remove() {
       <div class="toolbar form-footer"><button class="primary" :disabled="locked" @click="saveScenario('od')">{{ original ? '保存 OD' : '创建场景' }}</button></div>
     </template>
   </section>
+  <MergeScenario v-if="merging" :locked="locked" @close="merging = false" @created="merged" />
   <Modal v-if="removing" :title="removing === 'scenario' ? '删除场景？' : '删除配置？'" :locked="saving" @close="removing = ''">
     <p v-if="error" class="banner error" role="alert">{{ error }}</p>
     <footer class="toolbar dialog-actions"><button :disabled="saving" @click="removing = ''">取消</button><button class="danger filled" :disabled="locked" @click="remove">确认删除</button></footer>

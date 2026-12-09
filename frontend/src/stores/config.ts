@@ -13,6 +13,13 @@ export const useConfig = defineStore('config', () => {
   const issues = ref<string[]>([])
   const draft = ref<RunInput>({ scenario_id: '', params: { ...defaultParams }, seed: 42, algorithm: 'none' })
 
+  const autoDispatch = ref(false)
+  function chooseScenario(id: string) {
+    draft.value.scenario_id = id
+    const scenario = scenarios.value.find(item => item.id === id)
+    if (scenario) draft.value.params.duration_min = scenario.duration_min
+  }
+
   async function load() {
     const responses = await Promise.allSettled([
       api.map().then(value => { map.value = value }),
@@ -20,10 +27,7 @@ export const useConfig = defineStore('config', () => {
       api.stations.list().then(value => { stations.value = value.items }),
       api.scenarios.list().then(value => {
         scenarios.value = value.items
-        if (!draft.value.scenario_id && value.items[0]) {
-          draft.value.scenario_id = value.items[0].id
-          draft.value.params.duration_min = value.items[0].duration_min
-        }
+        if (!draft.value.scenario_id && value.items[0]) chooseScenario(value.items[0].id)
       }),
       api.configs.list().then(value => { configs.value = value.items }),
     ])
@@ -34,5 +38,5 @@ export const useConfig = defineStore('config', () => {
 
   const stationName = (id: string) => stations.value.find(station => station.id === id)?.name ?? id
   const scenarioName = (id: string) => scenarios.value.find(scenario => scenario.id === id)?.name ?? id
-  return { map, roads, stations, scenarios, configs, issues, draft, load, stationName, scenarioName }
+  return { map, roads, stations, scenarios, configs, issues, draft, autoDispatch, chooseScenario, load, stationName, scenarioName }
 })

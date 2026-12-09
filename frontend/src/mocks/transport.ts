@@ -5,6 +5,8 @@ import { CONTRACT_VERSION } from '../types'
 import type * as D from '../types'
 import { batchError, metricKeys, runError, scenarioError, stationError } from '../domain'
 import * as fixture from './fixture'
+import { checkIntervalSec, classDayFixture, classDayId, compose, flowSnapshot } from './campusFlow'
+import type { FlowOptions, FlowState, MergeCreate, MergeInput } from '../campusFlow'
 
 const key = 'bike-simulation-fixture-v1'
 const copy = <T>(data: T): T => structuredClone(data)
@@ -18,8 +20,8 @@ interface Model {
   stations: D.Station[]
   scenarios: D.Scenario[]
   configs: D.Config[]
-  current: D.State | null
-  last: D.State | null
+  current: FlowState | null
+  last: FlowState | null
   samples: D.Sample[]
   history: SavedRun[]
   batches: Record<string, D.BatchResult>
@@ -28,14 +30,16 @@ interface Model {
   commands: D.Command[]
   receipts: Record<string, { signature: string; result: unknown }>
 }
+const day = classDayFixture(fixture.scenarios)
 const raw = sessionStorage.getItem(key)
 const db: Model = raw ? JSON.parse(raw) : {
   stations: copy(fixture.stations), scenarios: copy(fixture.scenarios), configs: [copy(fixture.config)],
   current: null, last: null, samples: [], history: [], batches: {}, batchRequest: null,
   started: '', commands: [], receipts: {},
 }
+if (!db.scenarios.some(scenario => scenario.id === day.id)) db.scenarios.push(copy(day))
 const save = () => sessionStorage.setItem(key, JSON.stringify(db))
-const fault = { disconnected: false, timeout: false, failBatch: false, vanishOnState: false, failSave: false }
+const fault = { disconnected: false, timeout: false, failBatch: false, vanishOnState: false, failSave: false, failMerge: false }
 interface Listener { id: string; receive: (packet: StreamMessage) => void; disconnect: () => void }
 const listeners = new Set<Listener>()
 let stale: D.State | null = null
@@ -66,6 +70,7 @@ export const mockActions = {
     closeListeners()
   },
   failSave() { fault.failSave = true },
+  failMerge() { fault.failMerge = true },
 }
 
 function fail(status: number, code: string, text: string): never {
@@ -162,6 +167,34 @@ function scenarios(method: string, id: string, body: unknown) {
   return scenario
 }
 
+async function merge(previewOnly: boolean, body: MergeInput | MergeCreate) {
+  const sources = db.scenarios
+  const preview = await compose(body, sources)
+  if (previewOnly) return preview
+  const input = body as MergeCreate
+  requireIdle()
+  const previous = db.scenarios.find(scenario => scenario.id === input.id)
+  if (previous?.name === input.name && db.receipts['merge/' + input.id]?.signature === JSON.stringify(input))
+    return previous
+  if (sources !== db.scenarios || input.source_fingerprint !== preview.source_fingerprint)
+    fail(409, 'SOURCE_CHANGED', '来源内容已变化，请重新预览后创建。')
+  if (fault.failMerge) {
+    fault.failMerge = false
+    fail(503, 'MERGE_FAILED', '虚拟场景保存失败，可重试。')
+  }
+  const merged: D.Scenario = {
+    id: input.id, name: input.name, start_minute: input.start_minute, duration_min: input.duration_min,
+    description: '来源：' + preview.source_ids.map(id => find(db.scenarios, id).name).join('、'),
+    is_preset: false, od_demands: preview.od_demands,
+  }
+  return receipt('merge', input.id, input, () => {
+    unique(db.scenarios, merged.id)
+    validate(scenarioError(merged, db.stations))
+    db.scenarios.push(merged)
+    return merged
+  })
+}
+
 function configs(method: string, id: string, body: unknown) {
   if (method === 'GET') return list(db.configs)
   requireIdle()
@@ -224,18 +257,19 @@ function refreshCounts(state: D.State) {
 function sample(state: D.State): D.Sample {
   return copy({ sim_time_sec: state.sim_time_sec, metrics: state.metrics, stations: state.stations })
 }
-function publish(state: D.State) {
+function publish(state: FlowState) {
   state.seq++
   refreshCounts(state)
+  if (state.campusFlow) state.campusFlow = flowSnapshot(state, { auto_dispatch: state.campusFlow.autoDispatch })
   const point = sample(state)
   if (db.samples.at(-1)?.sim_time_sec === point.sim_time_sec) db.samples.pop()
   db.samples.push(point)
   emit(state)
   save()
 }
-function newState(input: D.RunInput, id: string): D.State {
+function newState(input: D.RunInput, id: string, options?: FlowOptions): FlowState {
   const scenario = find(db.scenarios, input.scenario_id)
-  const result: D.State = {
+  const result: FlowState = {
     run_id: id, contract_version: CONTRACT_VERSION, seq: 0, sim_time_sec: 0,
     duration_sec: input.params.duration_min * 60, status: 'running', algorithm: input.algorithm,
     context: {
@@ -248,6 +282,8 @@ function newState(input: D.RunInput, id: string): D.State {
     metrics: copy(fixture.emptyMetrics), tasks: [], rides: [], waiting: [],
   }
   refreshCounts(result)
+  if (options?.auto_dispatch || scenario.id === classDayId)
+    result.campusFlow = flowSnapshot(result, options ?? { auto_dispatch: false })
   return result
 }
 
@@ -320,7 +356,7 @@ function checkSave() {
   fail(500, 'MOCK_SAVE_FAILED', '虚拟保存失败。可重试或舍弃。')
 }
 
-function dispatch(state: D.State, request_id: string): D.DispatchReceipt {
+function dispatch(state: FlowState, request_id: string): D.DispatchReceipt {
   return receipt('dispatch/' + state.run_id, request_id, { request_id }, () => {
     if (state !== db.current) fail(409, 'RUN_ENDED', '运行已结束。')
     const supply_demand = supply(state)
@@ -332,7 +368,8 @@ function dispatch(state: D.State, request_id: string): D.DispatchReceipt {
       if (source && destination && source.station_id !== destination.station_id) {
         const from = find(state.stations, source.station_id)
         const to = find(state.stations, destination.station_id)
-        const quantity = Math.min(source.supply, destination.demand, state.context.params.max_dispatch)
+        const quantity = Math.min(source.supply, destination.demand, state.context.params.max_dispatch,
+          state.campusFlow ? 20 : Infinity)
         if (quantity > 0) {
           const route: D.Point[] = [[from.x, from.y]]
           const between = fixture.roads.nodes.filter(node => node.x > Math.min(from.x, to.x) && node.x < Math.max(from.x, to.x))
@@ -359,7 +396,8 @@ function dispatch(state: D.State, request_id: string): D.DispatchReceipt {
   })
 }
 
-function fixtureStep(state: D.State) {
+function fixtureStep(state: FlowState) {
+  const previous = state.sim_time_sec
   const step = state.context.params.step_sec
   state.sim_time_sec = Math.min(state.duration_sec, state.sim_time_sec + step)
   for (const task of state.tasks) {
@@ -383,7 +421,10 @@ function fixtureStep(state: D.State) {
     metrics.first_return_success_rate = metrics.first_return_attempts ? 1 : null
   }
   if (state.sim_time_sec === state.duration_sec) state.status = 'completed'
-  publish(state)
+  if (state.status === 'running' && state.campusFlow?.autoDispatch
+    && Math.floor(previous / checkIntervalSec) < Math.floor(state.sim_time_sec / checkIntervalSec)) {
+    dispatch(state, 'fixture-auto-' + state.sim_time_sec)
+  } else publish(state)
   if (state.status === 'completed') end(state, 'completed')
 }
 
@@ -456,11 +497,11 @@ window.setInterval(() => {
 
 function runs(method: string, id: string, part: string, body: unknown) {
   if (method === 'POST' && !id) {
-    const request = body as D.RunRequest
+    const request = body as D.RunRequest & { fixture_options?: FlowOptions }
     return receipt('start', request.request_id, request, () => {
       requireIdle()
       validate(runError(request, db.scenarios, db.stations))
-      db.current = newState(request, crypto.randomUUID())
+      db.current = newState(request, crypto.randomUUID(), request.fixture_options)
       db.last = null
       db.started = new Date().toISOString()
       db.commands = []
@@ -513,6 +554,7 @@ function logRequest(method: string, path: string, body: unknown) {
 function handle(method: string, url: URL, body: unknown) {
   const [resource, id = '', part = ''] = url.pathname.split('/').slice(1).map(decodeURIComponent)
   switch (resource) {
+    case 'fixture': return merge(part === 'preview', body as MergeInput)
     case 'runtime': return runtime()
     case 'map': return fixture.map
     case 'roads': return fixture.roads
@@ -535,7 +577,7 @@ export const mock: Api = {
     if (timeout) fault.timeout = false
     // Exercise failure before creation and a lost response after dispatch took effect.
     if (timeout && !path.endsWith('/dispatch')) fail(0, 'TIMEOUT', timeoutMessage)
-    const result = handle(method, new URL(path, location.origin), payload)
+    const result = await handle(method, new URL(path, location.origin), payload)
     if (method !== 'GET') save()
     if (timeout) fail(0, 'TIMEOUT', timeoutMessage)
     return copy(result) as T

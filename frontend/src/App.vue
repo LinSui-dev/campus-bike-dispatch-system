@@ -55,7 +55,7 @@ onBeforeUnmount(() => {
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-head"><span>北京交通大学 <i /> 共享单车调度</span><component :is="MockControls" v-if="MockControls" /></div>
-        <GlobalControls />
+        <GlobalControls :show-scenario-picker="page.path === 'overview'" />
       </header>
       <main class="main-content">
         <div v-if="config.issues.length" class="banner error" role="alert">
