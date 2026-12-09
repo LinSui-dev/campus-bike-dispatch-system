@@ -9,3 +9,5 @@
   同一种子下各方法面对完全相同的借车请求（A 按种子预生成），因此按种子配对比较。
 - 原始结果 `formal-30seeds.jsonl`，汇总 `formal-30seeds-report.md`。ALNS 每次规划 30 轮迭代、满站权重 20。
 - ALNS 最优性差距：`gap_benchmark.py`（仓库根目录运行，约 1 秒），输出 `gap-benchmark.txt`。`analyze.py` 用相对路径定位仓库。
+- 目标库存对比：`birth-death-jobs.txt`（360 次，参数加 `target=birth-death`，容许度 0.3），原始结果 `birth-death-30seeds.jsonl`；
+  与 `formal-30seeds.jsonl` 中同场景、同车数、同派车方法、同种子的 fluid-v2 结果配对：`compare_targets.py` → `birth-death-vs-fluid-report.md`。

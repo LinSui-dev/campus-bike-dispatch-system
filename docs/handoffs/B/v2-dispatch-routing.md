@@ -3,14 +3,14 @@
 ## 1 身份与范围
 
 - 成员、模块：B，预测（fluid-v2 扩展）、有限车队多站派车、ALNS、统计实验。
-- 状态：**ready（v2 任务书第 2 节必做部分 + 3.1 + 3.3 的推断与正式实验）**；accepted 由 E 确认。
+- 状态：**ready（v2 任务书第 2 节必做部分 + 3.1 + 3.2 + 3.3 的推断与正式实验）**；accepted 由 E 确认。
 - 分支：`feat/b-dispatch`。公共基线：`main` f2ef64e（先快进合入 main，无冲突）。
   被测代码提交：`96d0ad7` 之后的本报告所在提交（报告与证据同提交，最终 HEAD 见推送消息）。
 - 远程：https://github.com/LinSui-dev/campus-bike-dispatch-system/tree/feat/b-dispatch
 - 依据：`docs/handoffs/B/v2-B任务书.md`、AGENTS.md、docs/06、docs/09、A 的 `feat/a-v2` 交接与契约草案。
 - **本次范围**：任务书 2.1（两份提案）、2.2、2.3、2.4 全部用例、2.5、2.6；3.0、3.1（ALNS + 穷举精确解）；
-  3.3 的置信区间、配对检验和 30 种子正式实验；与 A v2 执行器的适配层。
-- **明确未包含**：3.2 生灭过程最优库存（未执行）；`runner.py` 的 v2 维度（正式实验用证据脚本在组合环境中运行，见第 4 节）；
+  3.2 生灭过程最优库存（可选目标库存方法）；3.3 的置信区间、配对检验和 30 种子正式实验；与 A v2 执行器的适配层。
+- **明确未包含**：`runner.py` 的 v2 维度（正式实验用证据脚本在组合环境中运行，见第 4 节）；
   3.3 中的车容量 10/30、去预测/去截止时刻消融（未执行）；公共 v2 契约冻结（E）。
 
 ## 2 成果与入口
@@ -23,6 +23,8 @@
 | `backend/app/dispatch/routing.py`（新） | 路网时间查询 `RouteOracle`（缓存、可见封路、按出发时刻的 A 路网视图）；站点账本 `StationBook`（共享余量、预计库存、硬上限）；`Planner.add_stop`（时间、截断、扣减）；单段基线 `build_pair_routes`；最近邻 `build_nearest_neighbor`；目标函数 `plan_cost`；独立可行性检查 `check_routes` |
 | `backend/app/dispatch/alns.py`（新） | ALNS：3 种破坏、2 种修复、自适应权重、模拟退火；小规模穷举 `exhaustive` |
 | `backend/app/dispatch/route_planner.py`（新） | `plan_routes(context, network) -> RoutePlan`：事件可见性、活动 OD 窗口、封路、锁定停靠点、方法分派 |
+| `backend/app/dispatch/birth_death.py`（新） | 生灭过程不满意度 F(x)（均匀化 + 逆向价值迭代）、最优库存与可接受区间 |
+| `backend/app/dispatch/supply_demand.py` | `target_method="birth-death"`：`station_supply_demand_bd`（缺口 / 溢出 / 可给出量）；默认仍为 fluid-v2 |
 | `backend/app/dispatch/v2_adapter.py`（新） | 接 A 的 `CampusFlowEngine(planner=...)`：`make_engine_planner`、`V2DispatchService` |
 | `backend/app/dispatch/service.py` | 新增 `DispatchService.plan_routes`；v1 `estimate`、`plan` 不变 |
 | `backend/app/experiments/inference.py`（新） | 95% t 置信区间、配对 t、Wilcoxon 符号秩、Holm 校正（仅标准库） |
@@ -49,7 +51,9 @@ engine = CampusFlowEngine(run_id, config, query, V2DispatchService(),
 ```
 
 新增参数（均有默认值，提案待 E 冻结）：`handling_sec_per_bike`（plan_routes 默认 30，适配层默认 6 与 A 一致）、
-`route_method`、`alns_max_iterations`（100）、`overflow_weight`（20）、`unreachable_od`（v2 内部用）。
+`route_method`、`alns_max_iterations`（100）、`overflow_weight`（20）、`unreachable_od`（v2 内部用）、
+`target_method`（`fluid-v2` 默认 / `birth-death`）、`bd_tolerance`（0.3）。`birth-death` 时 SupplyDemand 行多出
+`target_low`、`target_high`、`excess`、`unsatisfaction_now`、`unsatisfaction_best`，`estimator_version="birth-death-v1"`（v1 默认路径不变）。
 contracts/ 未修改，仍为 1.1.0。
 
 ### 2.3 关键规则（可手算）
@@ -59,6 +63,8 @@ contracts/ 未修改，仍为 1.1.0。
   接 A 时再叠加“当前库存/空位 − 已承诺”的硬上限和每批 `max_dispatch` 取车预算。
 - 截止：送车 = 首次缺车时刻（需求水位首次 < 0），取车 = 首次满站时刻（水位首次 > 容量）；`late_sec = max(0, eta − 截止)`。
 - 目标：缺口未补每辆 100 + 满站未腾每辆 20 + 晚到每辆·分钟 1 + 行驶每车·分钟 1 + 末尾带载每辆 100。
+- 生灭过程：第 k 步借车 λ_k、还车 μ_k 取 fluid 推演的本步潜在借车与计划还车；F(x) = 从库存 x 出发窗口内期望借车失败 + 还车失败；
+  x* = argmin F，区间 [low, high] = {F ≤ F* + 0.3}；缺口 = low − 当前，溢出 = 当前 − high，可给出量 = 当前 − max(low, 安全库存)。
 - 确定性：所有排序带站点/车辆 id；ALNS 只用 `random.Random(seed)`，验收调用只用迭代上限。
 
 ### 2.4 与任务书 / docs/06 的差异（需 E、F 知悉）
@@ -145,10 +151,22 @@ cd ..\campus-B; git worktree remove ..\bike-e2e
 满站时长（站·分钟）ALNS 268～541，最近邻 1282～1518，约为后者的 1/3～1/5；代价是调度车行驶更多。
 此前 3 种子的满站权重对比（100/50/20/0）：权重越低借车失败越少、满站时长越高，0 时满站时长回到基线水平。
 
-### 4.4 测试统计
+### 4.4 生灭过程最优库存（`v2-evidence/birth-death-vs-fluid-report.md`）
 
-- owner_b：550 通过（supply_demand 33、strategies 417、forecast 22、runner 23、routing 13、route_planner 16、alns 10、v2_adapter 6、inference 10）。
-- 全仓 `backend/tests` + `tests/integration`：670 通过，0 失败（1 条既有 TestClient 弃用警告）。
+- 正确性：只有借车 / 只有还车时 F(x) 与泊松解析解 E[max(0, N−x)] 一致到 1e-9；借还都有时与 4000 次随机模拟相差 < 0.1
+  （`test_birth_death.py`；单独试算 2 万次时相差 < 0.02）。容量 60、30 段计算约 9 毫秒。
+- 正式对比：同上两个场景 × 1～2 车 × 3 种派车方法 × 30 种子，与 fluid-v2 按种子配对（360 + 360 次）。
+  **借车成功率生灭过程没有更好**：12 组差值 −0.11～−0.44 个百分点，Holm 校正后 9 组不显著；
+  场景②1 车的最近邻（−0.44）、ALNS（−0.40）显著更低，场景①2 车单段配对仅 Wilcoxon 显著（−0.17）。
+  **配合 ALNS 时满站时长下降 21%～52%**（541→428、268→181、505→363、268→128 站·分），调度车行驶略增；
+  单段配对与最近邻不处理溢出，满站时长基本不变、行驶略减。
+- 解读（供论文，未做额外验证）：生灭模型只看 30 分钟窗口且容许区间较宽，提前补车少于 fluid-v2 的“水位最低点 + 安全余量”；
+  它对溢出的显式建模与 ALNS 的满站目标叠加，满站改善明显。容许度只用了 0.3 一档，未调参。
+
+### 4.5 测试统计
+
+- owner_b：561 通过（supply_demand 33、strategies 417、forecast 22、runner 23、routing 13、route_planner 16、alns 10、v2_adapter 6、inference 10、birth_death 11）。
+- 全仓 `backend/tests` + `tests/integration`：681 通过，0 失败（1 条既有 TestClient 弃用警告）。
 - 替身：`graph_network.py`（小图，可封边）与 `test_v2_adapter.py` 中的 A 草案格式视图；生产代码不导入测试代码，不导入 A、D 代码。
 - 未接入：A/D v2 未合入 main，正式实验只在临时组合环境中完成，不等于 E 的系统验收。
 
@@ -164,7 +182,8 @@ cd ..\campus-B; git worktree remove ..\bike-e2e
 
 | 问题 | 复现 | 影响 | 责任人 | 下一步 |
 |---|---|---|---|---|
-| 3.2 生灭过程最优库存未做 | — | 目标库存仍只有 fluid-v2 | B | 后续加分项，可不做 |
+| 生灭过程目标在成功率上未优于 fluid-v2 | 4.4 | 默认保持 fluid-v2；生灭过程作为对照与满站改进方法 | B | 可做容许度敏感性（0.1/0.3/1.0） |
+| 生灭过程把已知在途骑行也当作泊松到达，速率取自 fluid 推演 | 2.3 | 近似；窗口外需求不计 | B/F | 论文注明 |
 | ALNS 在成功率上未胜过最近邻 | 4.3 表 | 论文需如实表述：ALNS 的优势在满站时长 | B/F | 可试更多迭代或按场景调权重 |
 | ALNS 耗时：全天仿真 40～100 秒（30 轮/次） | `e2e_day.py ... alns` | 实验成本；实时界面无影响 | B | 必要时降迭代或并行 |
 | 需求加压是实验假设 | README | 结论依赖合成需求强度 | B/D/F | 论文写明；可请 D 评估默认需求 |
@@ -182,6 +201,9 @@ cd ..\campus-B; git worktree remove ..\bike-e2e
 - ALNS：解表示为每车访问列表，取送量由评估器截断（任何解都可行）；随机/最差/相关性移除，贪心/后悔值插入，
   每 20 轮按得分更新权重（33/9/13，反应因子 0.2），模拟退火（初温使差 5% 的劣解以 0.5 概率接受，冷却 0.995），
   移除个数 1..max(3, 40% 访问数)；以最近邻为初始解，不劣于最近邻。
+- 生灭过程：状态 0..C 的连续时间马尔可夫链，借车速率 λ_k 使状态 −1、还车速率 μ_k 使 +1，边界处请求失败；
+  F(x) 用均匀化（q = λ+μ）后的逆向价值迭代精确计算：V_k = Σ_j Pu^j (c_j g + p_j V_{k+1})，c_j = P(Pois(q) ≥ j+1)/q；
+  理论值与解析解、随机模拟对照见 4.4。
 - 实验：设置、种子、版本见 `v2-evidence/README.md`；表格见 4.3；数据为合成数据，需求加压为假设。
 - 贡献：以上代码、测试、提案、实验与报告由 B 完成；他人贡献与评分由团队确认。
 
