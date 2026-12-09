@@ -237,18 +237,36 @@ class NetworkService:
         ordered = polyline if source_id == key[0] else reversed(polyline)
         return {"distance_m": distance, "polyline": [list(point) for point in ordered]}
 
-    def _shortest(self, first: str, second: str) -> tuple[float, tuple[Point, ...]]:
+    def route_with_closures(
+        self, source_id: str, destination_id: str, closed_edge_ids: frozenset[str]
+    ) -> DTO:
+        """Route against one explicit closure snapshot without altering the base graph."""
+        if not closed_edge_ids:
+            return self.route(source_id, destination_id)
+        if source_id not in self._station_nodes or destination_id not in self._station_nodes:
+            raise NetworkError("UNREACHABLE", "Unknown route station")
+        unknown = closed_edge_ids.difference(self._roads)
+        if unknown:
+            raise ValueError(f"Unknown closed road edges: {sorted(unknown)}")
+        graph = nx.subgraph_view(self._graph, filter_edge=lambda _a, _b, key: key not in closed_edge_ids)
+        distance, polyline = self._shortest(source_id, destination_id, graph)
+        return {"distance_m": distance, "polyline": [list(point) for point in polyline]}
+
+    def _shortest(
+        self, first: str, second: str, graph: nx.MultiGraph | None = None
+    ) -> tuple[float, tuple[Point, ...]]:
+        graph = self._graph if graph is None else graph
         start, end = self._station_nodes[first], self._station_nodes[second]
         if start == end:
-            point = self._graph.nodes[start]["point"]
+            point = graph.nodes[start]["point"]
             return 0.0, (point, point)
         try:
-            distance, path = nx.single_source_dijkstra(self._graph, start, end, weight="weight")
+            distance, path = nx.single_source_dijkstra(graph, start, end, weight="weight")
         except nx.NetworkXNoPath as exc:
             raise NetworkError("UNREACHABLE", f"No road route between {first} and {second}") from exc
         points: list[Point] = []
         for a, b in zip(path, path[1:]):
-            road_options = self._graph[a][b]
+            road_options = graph[a][b]
             _, data = min(road_options.items(), key=lambda item: (item[1]["weight"], item[0]))
             part = data["polyline"] if data["start"] == a else data["polyline"][::-1]
             points.extend(part[1:] if points else part)

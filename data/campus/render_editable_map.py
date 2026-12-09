@@ -637,7 +637,6 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
                  '<circle r="8" fill="#8d4540"/><path d="M-4 2H4M-3-1L0-4 3-1M0-4V4" fill="none" stroke="#fff3d8"/></g>')
     parts += ['</g><g id="map-labels">']
     for x,y,name,kind in [
-        (403,120,"北京交通大学 · 双校区 2.5D 底图","district"),
         (789,179,"家属区","district"),(1458,178,"学苑公寓","district"),
         (1217,722,"主校区","district"),(1360,820,"东校区","district"),
         (1084,801,"交通大学路","street"),(1465,533,"交大东路","street"),
@@ -645,8 +644,6 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
         (733,821,"主校区南门","gate"),
         (372,507,"学活坑","place"),(585,623,"积秀园","place"),(674,570,"劳动花园","place"),
         (786,603,"世纪钟","place small-label"),(673,718,"南门小树林","place"),(931,488,"芳华园","place"),(821,434,"明湖","place"),(1452,1015,"北","district"),
-        (381,1115,"青绿色线 · 唯一跨校区路线（走法已确认，长度待核验）","note"),
-        (381,1139,"依据校方手绘图及 © OpenStreetMap contributors 概化。","note"),
     ]:
         parts.append(label(x,y,name,kind))
     parts.append('<path d="M1460 1068 1451 1031m-5 12 5-12 10 8" fill="none" stroke="#34584b" stroke-width="3"/></g></svg>')
