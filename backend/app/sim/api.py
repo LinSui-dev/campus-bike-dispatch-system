@@ -251,6 +251,10 @@ def register(application, profile: str) -> None:
     def compare_list(request: Request):
         return {"items": compare.list()}
 
+    @application.post(PREFIX + "/compare/{job_id}/cancel")
+    def compare_cancel(job_id: str, request: Request):
+        return compare.cancel(job_id)
+
     @application.get(PREFIX + "/compare/{job_id}")
     def compare_get(job_id: str, request: Request):
         return compare.get(job_id)

@@ -26,6 +26,7 @@ export type Setup = {
 export type VehicleStatus = 'idle' | 'empty_travel' | 'loading' | 'loaded_travel' | 'unloading' | 'blocked' | 'route_waiting' | 'staged'
 export type Vehicle = {
   id: string; status: VehicleStatus; cargo: number; capacity: number; station_id: string; position: Point
+  service?: { done: number; total: number } | null
   route_id: string | null; stop_index: number; blocked_reason: string | null
   leg: { to_id: string; polyline: Point[] } | null
 }
@@ -85,7 +86,8 @@ export type Series = {
 
 export type CI = { n: number; mean: number | null; low: number | null; high: number | null; stddev: number | null }
 export type CompareJob = {
-  id: string; status: 'running' | 'completed' | 'failed'; done: number; total: number; failed: number
+  id: string; status: 'preparing' | 'running' | 'completed' | 'failed' | 'cancelled'; done: number; total: number; failed: number
+  eta_sec: number | null; workers: number | null; partial?: boolean
   variants: { label: string; config: Config }[]; seeds: number[]; error: string | null
   results: { variant: number | null; seed: number | null; status: string; metrics?: Record<string, number | null>; error?: string }[]
   summary: null | {

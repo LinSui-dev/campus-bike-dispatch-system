@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import EChart from '../components/EChart.vue'
-import { api } from '../sim/api'
+import { api, ApiError } from '../sim/api'
 import { num } from '../sim/format'
 import { getPath, sim } from '../sim/store'
 import type { CompareJob, Config } from '../sim/types'
@@ -48,10 +48,12 @@ function patchFor(path: string, value: unknown): Config {
   return out
 }
 
+const active = computed(() => !!job.value && ['preparing', 'running'].includes(job.value.status))
 async function run() {
   error.value = ''
   const values = dim.value.values.filter(v => chosen.value.has(String(v.value)))
   if (values.length < 2) { error.value = '至少选择两个方案。'; return }
+  starting.value = true
   try {
     job.value = await api.compare({
       base: JSON.parse(JSON.stringify(sim.config)),
@@ -59,11 +61,38 @@ async function run() {
       seeds: Array.from({ length: seeds.value }, (_, i) => i + 1),
     })
     poll()
-  } catch (e) { error.value = (e as Error).message }
+  } catch (e) {
+    // 已有任务在跑：直接接上它，而不是再开一个
+    const other = e instanceof ApiError ? (e.details as { job_id?: string } | undefined)?.job_id : undefined
+    if (other) { job.value = await api.compareJob(other); poll(); error.value = '已有对比任务在运行，已切换到该任务。' }
+    else error.value = (e as Error).message
+  } finally { starting.value = false }
 }
+async function cancel() {
+  if (!job.value) return
+  try { job.value = await api.compareCancel(job.value.id); poll() } catch (e) { error.value = (e as Error).message }
+}
+/** 打开页面时接上仍在运行的任务（例如切走后再回来、刷新页面）。 */
+async function resume() {
+  if (active.value) return
+  try {
+    const running = (await api.compareList()).items.find(j => j.status === 'preparing' || j.status === 'running')
+    if (running) { job.value = await api.compareJob(running.id); poll() }
+  } catch { /* 后端未连接时忽略 */ }
+}
+onMounted(resume)
+onActivated(resume)
+const starting = ref(false)
+const statusText = computed(() => {
+  const j = job.value
+  if (!j) return ''
+  const eta = j.eta_sec != null && j.status === 'running' && j.done ? `，预计还需 ${Math.max(1, Math.round(j.eta_sec / 60))} 分钟` : ''
+  return ({ preparing: '正在生成各次运行的配置…', running: `运行中 ${j.done} / ${j.total}${eta}（${j.workers ?? '?'} 个进程并行）`,
+    completed: `已完成 ${j.done} / ${j.total}`, failed: '失败', cancelled: `已取消（完成了 ${j.done} / ${j.total}）` } as Record<string, string>)[j.status]
+})
 function poll() {
   clearTimeout(timer)
-  if (!job.value || job.value.status !== 'running') return
+  if (!job.value || !['preparing', 'running'].includes(job.value.status)) return
   timer = window.setTimeout(async () => {
     try { job.value = await api.compareJob(job.value!.id) } catch (e) { error.value = (e as Error).message }
     poll()
@@ -112,8 +141,11 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
   <div class="compare-page">
     <section class="panel setup-panel">
       <h2>算法对比实验</h2>
-      <p class="explain">以左侧“仿真”页当前的配置为基础（{{ baseSummary }}），只改变一个因素，
-        在同一组随机种子下各跑一遍全天仿真。同一种子下各方案面对<b>完全相同的用户需求</b>，所以可以逐种子配对比较。</p>
+      <p class="explain"><b>这个页面用来得出论文里的结论</b>，例如“ALNS 比最近邻显著更好吗”“加一辆调度车能提升多少”。
+        仿真页跑一次只是一个随机样本，偶然性很大；这里在后台把每个方案用多组随机种子各跑一整天（不显示动画），
+        再给出均值、95% 置信区间和显著性检验。<br />
+        做法：以“仿真”页当前的配置为基础（{{ baseSummary }}），只改变下面选的一个因素。同一种子下各方案面对<b>完全相同的用户需求</b>，
+        所以可以逐种子配对比较。一次全天仿真约需半分钟到一分钟，任务会占满多个 CPU 核，同一时间只能运行一个。</p>
       <div class="row">
         <label class="field"><span class="label">比较什么</span>
           <select v-model="dimId"><option v-for="d in dims" :key="d.id" :value="d.id">{{ d.label }}</option></select>
@@ -128,19 +160,21 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
         </label>
       </div>
       <p class="hint">第一个勾选的方案作为基准，其余方案都与它配对比较。共 {{ chosen.size * seeds }} 次全天仿真，多进程并行。</p>
-      <button class="primary" :disabled="job?.status === 'running'" @click="run">开始对比</button>
+      <div class="row">
+        <button class="primary" :disabled="active || starting" @click="run">{{ starting ? '提交中…' : '开始对比' }}</button>
+        <button v-if="active" class="ghost danger" @click="cancel">取消任务</button>
+      </div>
       <p v-if="error" class="error">{{ error }}</p>
       <div v-if="job" class="job-progress">
         <div class="progress"><i :style="{ width: (job.done / job.total) * 100 + '%' }" /></div>
-        <span>{{ job.status === 'running' ? '运行中' : job.status === 'completed' ? '已完成' : '失败' }} · {{ job.done }} / {{ job.total }}
-          <template v-if="job.failed">（失败 {{ job.failed }}）</template></span>
+        <span>{{ statusText }}<template v-if="job.failed">（失败 {{ job.failed }}）</template></span>
         <p v-if="job.error" class="error">{{ job.error }}</p>
       </div>
     </section>
 
     <section v-if="summary" class="panel">
       <div class="row between">
-        <h3>结果</h3>
+        <h3>结果<small v-if="job?.partial">（运行中，以下为已完成 {{ job.done }} 次的部分结果）</small></h3>
         <select v-model="metric">
           <option v-for="(info, key) in summary.metrics" :key="key" :value="key">{{ info.label }}（{{ info.higher_better ? '越高越好' : '越低越好' }}）</option>
         </select>

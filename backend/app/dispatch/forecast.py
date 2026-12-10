@@ -22,7 +22,9 @@
 """
 from __future__ import annotations
 
+import bisect
 import copy
+import functools
 import math
 from collections import defaultdict
 from dataclasses import dataclass
@@ -48,12 +50,23 @@ class StationForecast:
     # 逐步流量：((本步潜在借车, 本步计划还车), ...)，每项对应 [now+k·step, now+(k+1)·step)，供生灭过程用
     flows: tuple[tuple[float, float], ...] = ()
 
+    @functools.cached_property
+    def _times(self) -> list[int]:
+        return [p[0] for p in self.path]      # 轨迹时刻单调递增
+
+    def _at(self, t: int, index: int) -> float:
+        # 与 _path_value 相同的取值规则，用二分查找（路线搜索中每次规划要调用上百万次）
+        if not self.path:
+            return 0.0
+        i = bisect.bisect_right(self._times, t) - 1
+        return self.path[max(i, 0)][index]
+
     def stock_at(self, t: int) -> float:
         """t 时刻（取不晚于 t 的最近一步）预计实际库存；早于起点用起点，晚于窗口用末值。"""
-        return _path_value(self.path, t, 1)
+        return self._at(t, 1)
 
     def reserved_at(self, t: int) -> float:
-        return _path_value(self.path, t, 2)
+        return self._at(t, 2)
 
 
 def _path_value(path, t, index):
@@ -78,6 +91,40 @@ def multiplier_integral(periods: list[Mapping[str, Any]], start_sec: float, end_
         if hi > lo:
             total += (hi - lo) * (period["multiplier"] - 1)
     return total
+
+
+class PeriodIntegral:
+    """multiplier_integral 的快速版：时段排序后做前缀和，积分用二分查找，结果与逐段累加相同。
+
+    工作日场景每个起终点有上百个时段，预测每步都要对每个 OD 积分，逐段扫描是主要耗时。
+    """
+
+    def __init__(self, periods: list[Mapping[str, Any]]):
+        # 把“未覆盖处倍率为 1”的规则展开成连续分段：边界 xs，各段倍率 ms
+        xs, ms = [0.0], []
+        for p in sorted(periods, key=lambda p: p["start_min"]):
+            start, end = p["start_min"] * 60.0, p["end_min"] * 60.0
+            if start > xs[-1]:
+                ms.append(1.0); xs.append(start)
+            ms.append(float(p["multiplier"])); xs.append(end)
+        self.xs, self.ms = xs, ms
+        self.prefix = [0.0]
+        for i, m in enumerate(ms):
+            self.prefix.append(self.prefix[-1] + (xs[i + 1] - xs[i]) * m)
+
+    def _cumulative(self, t: float) -> float:
+        xs = self.xs
+        if t <= 0:
+            return t          # 起点之前倍率为 1
+        if t >= xs[-1]:
+            return self.prefix[-1] + (t - xs[-1])
+        i = bisect.bisect_right(xs, t) - 1
+        return self.prefix[i] + (t - xs[i]) * self.ms[i]
+
+    def __call__(self, start_sec: float, end_sec: float) -> float:
+        if end_sec <= start_sec:
+            return 0.0
+        return self._cumulative(end_sec) - self._cumulative(start_sec)
 
 
 def travel_steps_sec(distance_m: float, speed_kmh: float, step_sec: int) -> int:
@@ -147,6 +194,7 @@ class FluidForecaster:
              if od["origin_id"] in self.capacity and od["destination_id"] in self.capacity
              and od["origin_id"] != od["destination_id"]),
             key=lambda od: (od["origin_id"], od["destination_id"]))
+        self._integrals = [PeriodIntegral(od["periods"]) for od in self.ods]
 
     # ---------- 工具 ----------
 
@@ -228,8 +276,8 @@ class FluidForecaster:
         """借车桶 [t, t+step) 与窗口的交集；同一起点多条 OD 按潜在需求比例分配库存。"""
         bucket_end = min(t + self.step, self.window_end)
         potentials: dict[str, list[tuple[Mapping[str, Any], float]]] = defaultdict(list)
-        for od in self.ods:
-            amount = od["rate_per_min"] * multiplier_integral(od["periods"], t, bucket_end) / 60.0
+        for od, integral in zip(self.ods, self._integrals):
+            amount = od["rate_per_min"] * integral(t, bucket_end) / 60.0
             # 不可达 OD（如修路断开）：执行方记为借车失败且不取走车辆，补车也无济于事，预测中跳过
             if amount > EPS and not (self.skip_unreachable and
                                      self._distance(od["origin_id"], od["destination_id"]) is None):

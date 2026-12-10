@@ -16,7 +16,7 @@ class CampusFlowEngine(Engine):
     def __init__(self, run_id, snapshot, query, dispatcher, *, options=None, planner=None):
         options=deepcopy(options or {})
         allowed={'events','vehicles','load_sec_per_bike','unload_sec_per_bike',
-                 'auto_dispatch','check_interval_sec'}
+                 'auto_dispatch','check_interval_sec','deviation_interval_sec'}
         if set(options)-allowed:
             raise DomainError('INVALID_V2_OPTIONS','未知v2内部配置字段')
         self.options=options
@@ -94,6 +94,12 @@ class CampusFlowEngine(Engine):
                 'scenario':self.timeline.scenario(self.config['scenario'],self.duration,known_at=now),
                 'params':deepcopy(self.params),
                 'network':NetworkView(self.network.query,self.timeline,lambda:now,known_at=now)}
+
+    def _deviation_due(self):
+        # target_deviation 每算一次就要做一次全站预测；可按间隔计算（结束时总会再算一次）
+        every=self.options.get('deviation_interval_sec')
+        return (not every or self.now%every==0 or self.now>=self.duration
+                or getattr(self,'status','running')!='running')
 
     def supply_demand(self):
         view=self.planner_input()

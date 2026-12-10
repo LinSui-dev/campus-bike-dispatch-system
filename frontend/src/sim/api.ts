@@ -36,6 +36,8 @@ export const api = {
   compare: (body: { base: Config; variants: { label: string; patch: Config }[]; seeds: number[] }) =>
     request<CompareJob>('POST', '/api/sim/compare', body),
   compareJob: (id: string) => request<CompareJob>('GET', '/api/sim/compare/' + encodeURIComponent(id)),
+  compareList: () => request<{ items: { id: string; status: string }[] }>('GET', '/api/sim/compare'),
+  compareCancel: (id: string) => request<CompareJob>('POST', '/api/sim/compare/' + encodeURIComponent(id) + '/cancel'),
   stations: () => request<StationsView>('GET', '/api/sim/stations'),
   patchStation: (id: string, patch: Record<string, unknown>) =>
     request<StationsView>('PATCH', '/api/sim/stations/' + encodeURIComponent(id), patch),

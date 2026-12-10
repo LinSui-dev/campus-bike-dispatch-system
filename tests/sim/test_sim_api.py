@@ -97,15 +97,35 @@ def test_compare_two_methods_paired_over_seeds(client):
     job_id = job.json()["id"]
     for _ in range(600):
         state = client.get(f"/api/sim/compare/{job_id}").json()
-        if state["status"] != "running":
+        if state["status"] not in ("preparing", "running"):
             break
         time.sleep(0.1)
     assert state["status"] == "completed" and state["done"] == 6 and state["failed"] == 0
+    assert "partial" not in state and state["eta_sec"] == 0
     table = state["summary"]["table"]
     assert [r["label"] for r in table] == ["单段配对", "最近邻"]
     assert table[0]["metrics"]["borrow_success_rate"]["n"] == 3
     rate = next(c for c in state["summary"]["comparisons"] if c["metric"] == "borrow_success_rate")
     assert rate["rows"][0]["n"] == 3 and "t_p_holm" in rate["rows"][0]
+
+
+def test_compare_single_job_cancel_and_restart(client):
+    body = {"base": {}, "variants": [{"label": "不调度", "patch": {"dispatch": {"method": "none"}}},
+                                      {"label": "ALNS", "patch": {}}], "seeds": list(range(1, 21))}
+    first = client.post("/api/sim/compare", json=body)
+    assert first.status_code == 202 and first.json()["status"] == "preparing"   # 立即返回，后台准备
+    again = client.post("/api/sim/compare", json=body)
+    assert again.status_code == 409 and again.json()["details"]["job_id"] == first.json()["id"]
+    job_id = first.json()["id"]
+    client.post(f"/api/sim/compare/{job_id}/cancel")
+    for _ in range(200):
+        state = client.get(f"/api/sim/compare/{job_id}").json()
+        if state["status"] not in ("preparing", "running"):
+            break
+        time.sleep(0.1)
+    assert state["status"] == "cancelled" and state["done"] < state["total"]
+    small = dict(body, base={"scenario_id": "morning"}, seeds=[1])
+    assert client.post("/api/sim/compare", json=small).status_code == 202      # 取消后可以重新开始
 
 
 def test_station_settings_edit_create_delete_and_busy_guard(client):

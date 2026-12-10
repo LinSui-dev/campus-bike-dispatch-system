@@ -110,6 +110,14 @@ function drawRoutes() {
   }
 }
 
+/** 图标文字：装卸中显示进度，候车显示“候车”，其余显示车上数量。 */
+function vehicleLabel(v: Vehicle) {
+  if (v.service && v.status === 'loading') return `装 ${v.service.done}/${v.service.total}`
+  if (v.service && v.status === 'unloading') return `卸 ${v.service.done}/${v.service.total}`
+  if (v.status === 'staged') return '候车'
+  return `${v.cargo}/${v.capacity}`
+}
+
 function drawVehicles() {
   const ids = new Set(props.vehicles.map(v => v.id))
   for (const [id, m] of vehicleMarkers) if (!ids.has(id)) { vehicleLayer.removeLayer(m); vehicleMarkers.delete(id) }
@@ -121,9 +129,10 @@ function drawVehicles() {
     const node = document.createElement('div')
     node.className = 'veh' + (v.status === 'blocked' ? ' blocked' : v.status === 'staged' ? ' staged' : '')
     node.style.setProperty('--c', vehicleColor(v.id))
-    node.innerHTML = `<span>🚚</span><small>${v.cargo}/${v.capacity}</small>`
+    node.innerHTML = `<span>🚚</span><small>${vehicleLabel(v)}</small>`
     const icon = L.divIcon({ html: node, className: 'veh-wrap', iconSize: [46, 22], iconAnchor: [23 - offset * 26, 34] })
-    const tip = `${v.id}　${vehicleStatus[v.status]}　车上 ${v.cargo}/${v.capacity} 辆`
+    const tip = `${v.id}　${vehicleStatus[v.status]}　车上 ${v.cargo}/${v.capacity} 辆` +
+      (v.service ? `　${v.status === 'loading' ? '已装' : '已卸'} ${v.service.done}/${v.service.total}` : '')
     let m = vehicleMarkers.get(v.id)
     if (!m) {
       m = L.marker(ll(v.position), { icon, zIndexOffset: 900, keyboard: false }).bindTooltip(tip).addTo(vehicleLayer)

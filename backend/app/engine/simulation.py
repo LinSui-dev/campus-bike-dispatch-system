@@ -194,10 +194,15 @@ class Engine:
         return self.dispatcher.estimate(self.snapshot(), deepcopy(self.config["scenario"]),
                                         deepcopy(self.params), self.network)
 
+    def _deviation_due(self):
+        """是否在本步重新计算 target_deviation（需要一次完整预测）；v1 每步都算。"""
+        return True
+
     def sample(self):
-        supply = self.supply_demand()
-        self.metrics["target_deviation"] = sum(abs(self.stations[s["station_id"]]["stock"] +
-            self.stations[s["station_id"]]["reserved_inbound"] - s["target"]) for s in supply["stations"])
+        if self._deviation_due():
+            supply = self.supply_demand()
+            self.metrics["target_deviation"] = sum(abs(self.stations[s["station_id"]]["stock"] +
+                self.stations[s["station_id"]]["reserved_inbound"] - s["target"]) for s in supply["stations"])
         state = self.snapshot()
         sample = {"sim_time_sec": self.now, "metrics": state["metrics"], "stations": state["stations"]}
         if self.samples and self.samples[-1]["sim_time_sec"] == self.now:

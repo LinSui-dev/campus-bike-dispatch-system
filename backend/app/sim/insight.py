@@ -23,9 +23,19 @@ def public_state(raw: dict, *, cfg: dict | None = None) -> dict:
                                   "estimated_arrival_sec": s["estimated_arrival_sec"],
                                   "not_before_sec": s.get("not_before_sec")} for s in r["stops"]]})
     vehicles = []
+    now = raw.get("sim_time_sec", 0)
+    f = (cfg or {}).get("fleet") or {}
     for v in fleet.get("vehicles", []):
         leg = v.get("leg")
+        # 装卸进度：执行方在整批装卸完成时才更新车上数量，这里按每辆耗时给出已装/已卸几辆，便于看出车在干活
+        service = None
+        if v["status"] in ("loading", "unloading") and v.get("due_sec") is not None:
+            per = f.get("load_sec_per_bike" if v["status"] == "loading" else "unload_sec_per_bike", 6) or 6
+            target = int(v.get("service_target") or 0)
+            started = v["due_sec"] - target * per
+            service = {"done": max(0, min(target, int((now - started) // per))), "total": target}
         vehicles.append({"id": v["id"], "status": v["status"], "cargo": v["cargo"], "capacity": v["capacity"],
+                         "service": service,
                          "station_id": v["station_id"], "position": v["position"], "route_id": v["route_id"],
                          "stop_index": v.get("stop_index", 0), "blocked_reason": v.get("blocked_reason"),
                          "leg": None if not leg else {"to_id": leg["to_id"], "polyline": leg["polyline"]}})

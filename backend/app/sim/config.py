@@ -237,7 +237,9 @@ def build(manager, profile: str, cfg: dict) -> tuple[dict, dict]:
     options = {"auto_dispatch": bool(d["auto"]) and d["method"] != "none",
                "check_interval_sec": d["check_interval_min"] * 60,
                "load_sec_per_bike": f["load_sec_per_bike"], "unload_sec_per_bike": f["unload_sec_per_bike"],
-               "vehicles": vehicles(cfg, [st["id"] for st in snapshot["stations"]])}
+               "vehicles": vehicles(cfg, [st["id"] for st in snapshot["stations"]]),
+               # 旧指标 target_deviation 每 15 分钟（一个检查间隔）算一次即可（每步都算会让整天仿真慢一倍）
+               "deviation_interval_sec": 900}
     if events:
         options["events"] = events
     return snapshot, options

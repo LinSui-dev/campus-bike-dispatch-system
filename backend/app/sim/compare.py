@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from copy import deepcopy
@@ -101,13 +102,20 @@ def summarize(variants: list[dict], results: list[dict]) -> dict:
             "metrics": {k: {"label": l, "unit": u, "higher_better": h} for k, (l, u, h) in METRICS.items()}}
 
 
+class _Cancelled(Exception):
+    pass
+
+
 class CompareService:
     def __init__(self, workers: int | None = None):
         self.workers = workers or max(1, (os.cpu_count() or 2) - 1)
         self.lock = threading.Lock()
         self.jobs: dict[str, dict] = {}
+        self.cancel_flags: dict[str, threading.Event] = {}
+        self.pools: dict[str, ProcessPoolExecutor] = {}
 
     def start(self, manager, profile: str, body: dict) -> dict:
+        """校验后立即返回；生成运行配置和批量运行都在后台线程中进行。同一时间只允许一个任务。"""
         base = sim_config.normalize(body.get("base"))
         raw_variants = body.get("variants") or []
         seeds = body.get("seeds") or []
@@ -118,59 +126,103 @@ class CompareService:
             raise DomainError("VALIDATION_ERROR", "种子须为 1–100 个不重复的非负整数", status=422)
         if len(raw_variants) * len(seeds) > MAX_RUNS:
             raise DomainError("VALIDATION_ERROR", f"总运行次数不能超过 {MAX_RUNS}", status=422)
-        variants, jobs = [], []
+        variants = []
         for i, v in enumerate(raw_variants):
             label = str(v.get("label") or f"方案{i + 1}")[:40]
-            cfg = sim_config.normalize(_merge(base, v.get("patch") or {}))
-            variants.append({"label": label, "config": cfg})
-            for seed in seeds:
-                run_cfg = deepcopy(cfg)
-                run_cfg["seed"] = seed
-                with manager.lock:
-                    snapshot, options = sim_config.build(manager, profile, run_cfg)
-                jobs.append({"run_id": f"cmp-{i}-{seed}", "variant": i, "seed": seed, "snapshot": snapshot,
-                             "options": options, "planner": sim_config.planner_spec(run_cfg),
-                             "snap_tolerance_px": manager.store.metadata["snap_tolerance_px"]})
+            variants.append({"label": label, "config": sim_config.normalize(_merge(base, v.get("patch") or {}))})
         job_id = uuid.uuid4().hex[:12]
-        record = {"id": job_id, "status": "running", "done": 0, "total": len(jobs), "failed": 0,
+        record = {"id": job_id, "status": "preparing", "done": 0, "total": len(variants) * len(seeds), "failed": 0,
                   "variants": [{"label": v["label"], "config": v["config"]} for v in variants],
-                  "seeds": seeds, "results": [], "summary": None, "error": None}
+                  "seeds": seeds, "results": [], "summary": None, "error": None,
+                  "started_at": time.time(), "run_started_at": None, "eta_sec": None, "workers": None}
         with self.lock:
+            running = [j for j in self.jobs.values() if j["status"] in ("preparing", "running")]
+            if running:
+                raise DomainError("BUSY", "已有对比任务在运行：请等它完成或先取消", status=409,
+                                  details={"job_id": running[0]["id"]})
             self.jobs[job_id] = record
-        threading.Thread(target=self._run, args=(job_id, variants, jobs), daemon=True).start()
+            self.cancel_flags[job_id] = threading.Event()
+        threading.Thread(target=self._run, args=(job_id, manager, profile, variants, seeds), daemon=True).start()
         return self.get(job_id)
 
-    def _run(self, job_id: str, variants: list[dict], jobs: list[dict]) -> None:
-        record = self.jobs[job_id]
+    def cancel(self, job_id: str) -> dict:
+        with self.lock:
+            if job_id not in self.jobs:
+                raise DomainError("NOT_FOUND", "对比任务不存在", status=404)
+            flag = self.cancel_flags.get(job_id)
+        if flag:
+            flag.set()
+        pool = self.pools.get(job_id)
+        if pool is not None:      # 正在运行的仿真无法中途取消：直接结束工作进程
+            for process in list(getattr(pool, "_processes", {}).values()):
+                process.terminate()
+            pool.shutdown(wait=False, cancel_futures=True)
+        return self.get(job_id)
+
+    def _run(self, job_id: str, manager, profile: str, variants: list[dict], seeds: list[int]) -> None:
+        record, flag = self.jobs[job_id], self.cancel_flags[job_id]
         try:
-            with ProcessPoolExecutor(max_workers=min(self.workers, len(jobs))) as pool:
+            jobs = []
+            # 按“种子 → 方案”排列：任何时候已完成的结果都是成对的，可以先看部分结论
+            for seed in seeds:
+                for i, v in enumerate(variants):
+                    if flag.is_set():
+                        raise _Cancelled()
+                    run_cfg = deepcopy(v["config"])
+                    run_cfg["seed"] = seed
+                    with manager.lock:
+                        snapshot, options = sim_config.build(manager, profile, run_cfg)
+                    jobs.append({"run_id": f"cmp-{i}-{seed}", "variant": i, "seed": seed, "snapshot": snapshot,
+                                 "options": options, "planner": sim_config.planner_spec(run_cfg),
+                                 "snap_tolerance_px": manager.store.metadata["snap_tolerance_px"]})
+            workers = min(self.workers, len(jobs))
+            with self.lock:
+                record.update(status="running", run_started_at=time.time(), workers=workers)
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                self.pools[job_id] = pool
                 futures = [pool.submit(run_headless, job) for job in jobs]
                 for future in as_completed(futures):
+                    if flag.is_set():
+                        raise _Cancelled()
                     try:
                         result = future.result()
                     except Exception as exc:          # 单次失败记录后继续
+                        if flag.is_set():
+                            raise _Cancelled() from exc
                         result = {"variant": None, "seed": None, "status": "failed", "error": str(exc)}
                     with self.lock:
                         record["results"].append(result)
                         record["done"] += 1
                         record["failed"] += result["status"] != "completed"
+                        elapsed = time.time() - record["run_started_at"]
+                        record["eta_sec"] = elapsed / record["done"] * (record["total"] - record["done"])
             summary = summarize(variants, [r for r in record["results"] if r["variant"] is not None])
             with self.lock:
-                record["summary"], record["status"] = summary, "completed"
+                record.update(summary=summary, status="completed", eta_sec=0)
+        except _Cancelled:
+            with self.lock:
+                record.update(status="cancelled", eta_sec=None)
         except Exception as exc:
             with self.lock:
-                record["status"], record["error"] = "failed", str(exc)
+                record.update(status="cancelled" if flag.is_set() else "failed", error=None if flag.is_set() else str(exc))
+        finally:
+            self.pools.pop(job_id, None)
 
     def get(self, job_id: str) -> dict:
         with self.lock:
             if job_id not in self.jobs:
                 raise DomainError("NOT_FOUND", "对比任务不存在", status=404)
             record = deepcopy(self.jobs[job_id])
+        if record["summary"] is None and record["results"]:
+            # 运行中先给出已完成部分的统计（按种子成对完成，可直接比较）
+            variants = [{"label": v["label"]} for v in record["variants"]]
+            record["summary"] = summarize(variants, [r for r in record["results"] if r["variant"] is not None])
+            record["partial"] = True
         record["results"] = sorted(record["results"], key=lambda r: (r["variant"] is None, r["variant"] or 0,
                                                                      r["seed"] or 0))
         return record
 
     def list(self) -> list[dict]:
         with self.lock:
-            return [{k: j[k] for k in ("id", "status", "done", "total")} | {"labels": [v["label"] for v in j["variants"]]}
+            return [{k: j[k] for k in ("id", "status", "done", "total", "eta_sec")} | {"labels": [v["label"] for v in j["variants"]]}
                     for j in self.jobs.values()]
