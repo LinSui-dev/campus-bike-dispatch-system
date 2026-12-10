@@ -67,7 +67,7 @@ class V2RunService:
             samples.append(snapshot)
         return snapshot
 
-    def start(self,request_id,config,*,options=None):
+    def start(self,request_id,config,*,options=None,planner=None):
         validate('ConfigSnapshot',config)
         options=deepcopy(options or {})
         payload=fingerprint({'config':config,'options':options})
@@ -86,7 +86,7 @@ class V2RunService:
                 self.mode='interactive'
                 run_id=str(uuid4())
                 engine=CampusFlowEngine(run_id,config,self.query_factory(deepcopy(config)),
-                    self.dispatcher_factory(),options=options,planner=self.planner)
+                    self.dispatcher_factory(),options=options,planner=planner or self.planner)
                 engine.step()
                 engine.record_command('start',{'request_id':request_id},{'run_id':run_id})
                 self.run_id=run_id

@@ -185,6 +185,7 @@ def _improve_with_alns(template, templates, nn_planner, nn_cursors, params, seed
     best, stats = alns.solve(problem, alns.solution_from_routes(nn_routes), seed,
                              max_iterations=int(params.get("alns_max_iterations", DEFAULT_ALNS_ITERATIONS)))
     search = {k: v for k, v in stats.items() if k != "history"}
+    search["history"] = [round(v, 4) for v in stats["history"]]   # 每轮迭代后的最优目标值，用于收敛曲线
     search["baseline_cost"] = nn_cost
     if best.cost["total"] < nn_cost - 1e-9:
         planner, cursors, _ = problem.realize(best.solution)

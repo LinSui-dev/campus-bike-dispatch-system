@@ -1,0 +1,110 @@
+"""把引擎与算法的内部状态整理成前端可直接画的数据：精简状态、站点洞察、决策记录、时间序列。"""
+from __future__ import annotations
+
+from typing import Any
+
+from app.dispatch.birth_death import optimal_interval, unsatisfaction
+from app.dispatch.forecast import forecast
+
+ACTIVE_ROUTE = ("active", "queued")
+
+
+def public_state(raw: dict, *, cfg: dict | None = None) -> dict:
+    """前端用的精简状态：不含逐条骑行记录，路线只保留进行中和排队的。"""
+    fleet = raw.get("fleet") or {}
+    stations = {s["id"]: s for s in raw["stations"]}
+    routes = []
+    for r in fleet.get("routes", []):
+        if r["status"] not in ACTIVE_ROUTE:
+            continue
+        routes.append({"id": r["id"], "vehicle_id": r["vehicle_id"], "status": r["status"],
+                       "stops": [{"station_id": s["station_id"], "action": s["action"], "quantity": s["quantity"],
+                                  "actual_quantity": s["actual_quantity"], "status": s["status"],
+                                  "estimated_arrival_sec": s["estimated_arrival_sec"]} for s in r["stops"]]})
+    vehicles = []
+    for v in fleet.get("vehicles", []):
+        leg = v.get("leg")
+        vehicles.append({"id": v["id"], "status": v["status"], "cargo": v["cargo"], "capacity": v["capacity"],
+                         "station_id": v["station_id"], "position": v["position"], "route_id": v["route_id"],
+                         "stop_index": v.get("stop_index", 0), "blocked_reason": v.get("blocked_reason"),
+                         "leg": None if not leg else {"to_id": leg["to_id"], "polyline": leg["polyline"]}})
+    m = raw["metrics"]
+    fm = fleet.get("metrics") or {}
+    return {
+        "run_id": raw["run_id"], "seq": raw["seq"], "status": raw["status"],
+        "sim_time_sec": raw["sim_time_sec"], "duration_sec": raw["duration_sec"],
+        "start_minute": raw["context"]["start_minute"], "scenario_name": raw["context"]["scenario_name"],
+        "current_speed": raw["context"]["current_speed"], "config": cfg,
+        "stations": [{"id": s["id"], "name": s["name"], "campus": s.get("campus"), "x": s["x"], "y": s["y"],
+                      "capacity": s["capacity"], "stock": s["stock"]} for s in stations.values()],
+        "vehicles": vehicles, "routes": routes, "queue": len(fleet.get("queue", [])),
+        "events": raw.get("events", []),
+        "station_metrics": raw.get("station_metrics", {}),
+        "bikes": raw["vehicles"],
+        "metrics": {
+            "requests": m["request_count"], "borrow_success": m["borrow_success"],
+            "borrow_failed": m["borrow_failed"], "borrow_success_rate": m["borrow_success_rate"],
+            "shortage_station_min": m["shortage_station_min"], "full_station_min": m["full_station_min"],
+            "picked": fm.get("picked_quantity", 0), "delivered": fm.get("delivered_quantity", 0),
+            "fleet_km": (fm.get("empty_distance_m", 0) + fm.get("loaded_distance_m", 0)) / 1000,
+            "fleet_utilization": fm.get("fleet_utilization"), "routes_completed": fm.get("completed_routes", 0),
+            "queue_wait_min": fm.get("total_queue_wait_sec", 0) / 60,
+            "algorithm_ms": m.get("algorithm_compute_ms", 0),
+        },
+        "auto_checks": len(raw.get("auto_checks", [])),
+    }
+
+
+def station_insight(engine, station_id: str, cfg: dict) -> dict:
+    """当前时刻某站的预测与最优库存：预测库存轨迹、不满意度曲线 F(x)、最优库存与可接受区间。"""
+    view = engine.planner_input()
+    state = view["state"]
+    station = next(s for s in state["stations"] if s["id"] == station_id)
+    params = dict(view["params"], unreachable_od="skip")
+    predicted, horizon = forecast(state, view["scenario"], params, view["network"])
+    fc = predicted[station_id]
+    capacity, stock = int(station["capacity"]), int(station["stock"])
+    curve = unsatisfaction(capacity, fc.flows)
+    star, low, high = optimal_interval(curve, stock, float(cfg["dispatch"]["bd_tolerance"]))
+    now = int(state["sim_time_sec"])
+    metrics = state.get("station_metrics", {}).get(station_id, {})
+    return {
+        "station_id": station_id, "name": station["name"], "now_sec": now, "horizon_sec": horizon,
+        "capacity": capacity, "stock": stock,
+        "expected_borrow": fc.borrow, "expected_return": fc.returned, "expected_served": fc.served,
+        "first_shortage_sec": fc.first_shortage_sec, "first_full_sec": fc.first_full_sec,
+        "forecast_path": [[t, round(level, 3)] for t, level, _ in fc.path],
+        "unsatisfaction": [round(v, 5) for v in curve],
+        "optimal": star, "interval": [low, high], "tolerance": cfg["dispatch"]["bd_tolerance"],
+        "unsatisfaction_now": curve[min(stock, capacity)], "unsatisfaction_best": curve[star],
+        "borrow_failed": metrics.get("borrow_failed", 0), "shortage_min": metrics.get("shortage_sec", 0) / 60,
+    }
+
+
+def series(samples: list[dict]) -> dict:
+    """逐步时间序列：整体指标与每站库存（用于时间轴图表和站点库存曲线）。"""
+    times, rate, failed, shortage, busy, cargo = [], [], [], [], [], []
+    stocks: dict[str, list[int]] = {}
+    for snap in samples:
+        times.append(snap["sim_time_sec"])
+        m = snap["metrics"]
+        rate.append(m["borrow_success_rate"])
+        failed.append(m["borrow_failed"])
+        shortage.append(sum(1 for s in snap["stations"] if s["stock"] == 0))
+        vehicles = (snap.get("fleet") or {}).get("vehicles", [])
+        busy.append(sum(1 for v in vehicles if v["status"] != "idle"))
+        cargo.append(sum(v["cargo"] for v in vehicles))
+        for s in snap["stations"]:
+            stocks.setdefault(s["id"], []).append(s["stock"])
+    return {"time_sec": times, "borrow_success_rate": rate, "borrow_failed": failed,
+            "empty_stations": shortage, "busy_vehicles": busy, "fleet_cargo": cargo, "stocks": stocks}
+
+
+def decision_log(log: list[dict], auto_checks: list[dict]) -> list[dict[str, Any]]:
+    """每次规划的决策记录，附上执行方是否接受。"""
+    results = {c["sim_time_sec"]: c for c in auto_checks}
+    out = []
+    for entry in log:
+        check = results.get(entry["now_sec"], {})
+        out.append(entry | {"accepted": "error" not in check, "error": (check.get("error") or {}).get("message")})
+    return out

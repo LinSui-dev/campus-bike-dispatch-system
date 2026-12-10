@@ -143,10 +143,18 @@ def make_engine_planner(method: str = "nearest_neighbor", *, seed: int = 0,
                    "execution": {"claims": fleet.get("planning_claims") or {}, "hard_caps": True,
                                  "timed_network": True, "pickup_budget": int(params["max_dispatch"])}}
         plan = plan_routes(context, view["network"])
+        plans = to_engine_plans(plan, f"b{now:06d}-{len(fleet.get('routes', []))}")
         if log is not None:
-            log.append({"now_sec": now, "objective": plan["objective"], "search": plan.get("search"),
-                        "unassigned": plan["unassigned"]})
-        return to_engine_plans(plan, f"b{now:06d}-{len(fleet.get('routes', []))}")
+            # 决策记录：每辆车的路线（含停靠原因、截止时刻、预计晚到）、各站缺口/盈余、ALNS 搜索过程
+            log.append({"now_sec": now, "method": method, "target_method": target_method,
+                        "objective": plan["objective"], "search": plan.get("search"),
+                        "unassigned": plan["unassigned"],
+                        "vehicles": [{"id": v["id"], "station_id": v["station_id"],
+                                      "available_sec": v["available_sec"]} for v in vehicles],
+                        "routes": [r for r in plan["routes"] if r["stops"]],
+                        "stations": plan["stations"],
+                        "submitted_route_ids": [p["id"] for p in plans]})
+        return plans
 
     return planner
 
