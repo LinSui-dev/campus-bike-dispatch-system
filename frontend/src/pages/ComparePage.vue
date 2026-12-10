@@ -86,9 +86,9 @@ const starting = ref(false)
 const statusText = computed(() => {
   const j = job.value
   if (!j) return ''
-  const eta = j.eta_sec != null && j.status === 'running' && j.done ? `，预计还需 ${Math.max(1, Math.round(j.eta_sec / 60))} 分钟` : ''
-  return ({ preparing: '正在生成各次运行的配置…', running: `运行中 ${j.done} / ${j.total}${eta}（${j.workers ?? '?'} 个进程并行）`,
-    completed: `已完成 ${j.done} / ${j.total}`, failed: '失败', cancelled: `已取消（完成了 ${j.done} / ${j.total}）` } as Record<string, string>)[j.status]
+  const eta = j.eta_sec != null && j.status === 'running' && j.done ? ` · 约 ${Math.max(1, Math.round(j.eta_sec / 60))} 分钟` : ''
+  return ({ preparing: '准备中…', running: `运行中 ${j.done} / ${j.total}${eta}`,
+    completed: `已完成 ${j.done} / ${j.total}`, failed: '失败', cancelled: `已取消 ${j.done} / ${j.total}` } as Record<string, string>)[j.status]
 })
 function poll() {
   clearTimeout(timer)
@@ -112,7 +112,7 @@ const chartOption = computed(() => {
   const rows = s.table
   const k = scale.value
   return {
-    grid: { left: 60, right: 20, top: 20, bottom: 40 },
+    grid: { left: 60, right: 20, top: 30, bottom: 36 },
     tooltip: { trigger: 'axis' },
     xAxis: { type: 'category', data: rows.map(r => r.label), axisLabel: { interval: 0 } },
     yAxis: { type: 'value', scale: true, name: metricInfo.value?.unit },
@@ -140,10 +140,10 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
 <template>
   <div class="compare-page">
     <section class="panel setup-panel">
-      <h2>算法对比实验</h2>
-      <p class="lead" title="每个方案用多组随机种子各跑一整天，同一种子下需求完全相同，可逐种子配对比较；同一时间只能运行一个任务">
-        以仿真页当前配置为基础，只改变一个因素，多种子批量运行后做显著性检验。</p>
-      <div class="base-chip">基础配置 · {{ baseSummary }}</div>
+      <header class="row between head">
+        <h2 title="以仿真页当前配置为基础，只改变一个因素；每个方案用多组随机种子各跑一整天，同一种子下需求完全相同，可逐种子配对比较。同一时间只能运行一个任务">算法对比实验</h2>
+        <span class="base-chip" title="仿真页当前配置">{{ baseSummary }}</span>
+      </header>
       <div class="row">
         <label class="field"><span class="label">比较什么</span>
           <select v-model="dimId"><option v-for="d in dims" :key="d.id" :value="d.id">{{ d.label }}</option></select>
@@ -165,48 +165,47 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
       <p v-if="error" class="error">{{ error }}</p>
       <div v-if="job" class="job-progress">
         <div class="progress"><i :style="{ width: (job.done / job.total) * 100 + '%' }" /></div>
-        <span>{{ statusText }}<template v-if="job.failed">（失败 {{ job.failed }}）</template></span>
+        <span :title="job.workers ? `${job.workers} 个进程并行` : ''">{{ statusText }}<b v-if="job.failed" class="bad"> · 失败 {{ job.failed }}</b></span>
         <p v-if="job.error" class="error">{{ job.error }}</p>
       </div>
     </section>
 
     <section v-if="summary" class="panel">
       <div class="row between">
-        <h3>结果<span v-if="job?.partial" class="tag">部分结果 {{ job.done }} 次</span></h3>
+        <h3>结果<span v-if="job?.partial" class="tag">部分 {{ job.done }} 次</span></h3>
         <select v-model="metric">
-          <option v-for="(info, key) in summary.metrics" :key="key" :value="key">{{ info.label }}（{{ info.higher_better ? '越高越好' : '越低越好' }}）</option>
+          <option v-for="(info, key) in summary.metrics" :key="key" :value="key">{{ info.label }} {{ info.higher_better ? '↑' : '↓' }}</option>
         </select>
       </div>
       <EChart v-if="chartOption" :option="chartOption" :height="260" />
-      <table title="方括号为 95% 置信区间（t 分布）">
-        <thead><tr><th>方案</th><th v-for="(info, key) in summary.metrics" :key="key">{{ info.label }}<i class="unit">{{ info.unit }}</i></th></tr></thead>
+      <table>
+        <thead><tr><th>方案</th><th v-for="(info, key) in summary.metrics" :key="key" :class="{ hot: key === metric }">{{ info.label }}<i class="unit">{{ info.unit }}</i></th></tr></thead>
         <tbody>
           <tr v-for="row in summary.table" :key="row.index">
             <td><b>{{ row.label }}</b></td>
-            <td v-for="(info, key) in summary.metrics" :key="key">
+            <td v-for="(info, key) in summary.metrics" :key="key" :class="{ hot: key === metric }"
+              :title="row.metrics[key].low != null ? `95% 置信区间 [${num(row.metrics[key].low! * (info.unit === '%' ? 100 : 1), info.unit === '%' ? 2 : 1)}, ${num(row.metrics[key].high! * (info.unit === '%' ? 100 : 1), info.unit === '%' ? 2 : 1)}]` : ''">
               {{ num(row.metrics[key].mean == null ? null : row.metrics[key].mean! * (info.unit === '%' ? 100 : 1), info.unit === '%' ? 2 : 1) }}
-              <small v-if="row.metrics[key].low != null" class="ci">
-                [{{ num(row.metrics[key].low! * (info.unit === '%' ? 100 : 1), info.unit === '%' ? 2 : 1) }},
-                {{ num(row.metrics[key].high! * (info.unit === '%' ? 100 : 1), info.unit === '%' ? 2 : 1) }}]</small>
             </td>
           </tr>
         </tbody>
       </table>
 
       <template v-if="comparison && comparison.rows.length">
-        <h3>配对比较：{{ metricInfo?.label }}，相对基准「{{ comparison.baseline }}」</h3>
-        <table title="更好 / 持平 / 更差为逐种子比较次数；p 值经 Holm 校正，小于 0.05 视为显著">
-          <thead><tr><th>方案</th><th>差值均值 [95% CI]</th><th>更好 / 持平 / 更差</th><th>配对 t 检验 p（Holm）</th><th>Wilcoxon p（Holm）</th><th>结论</th></tr></thead>
+        <h3>配对比较<span class="base-chip">基准 · {{ comparison.baseline }}</span></h3>
+        <table>
+          <thead><tr><th>方案</th><th title="与基准之差的均值，悬停单元格看 95% 置信区间">差值</th><th title="逐种子比较：更好 / 持平 / 更差的次数">胜 / 平 / 负</th>
+            <th title="配对 t 检验，Holm 校正">t 检验 p</th><th title="Wilcoxon 符号秩检验，Holm 校正">Wilcoxon p</th><th title="p &lt; 0.05 视为显著">结论</th></tr></thead>
           <tbody>
             <tr v-for="r in comparison.rows" :key="r.variant">
               <td><b>{{ r.label }}</b></td>
-              <td>{{ fmt(r.diff.mean) }} <small class="ci">[{{ fmt(r.diff.low) }}, {{ fmt(r.diff.high) }}]</small></td>
+              <td :title="`95% 置信区间 [${fmt(r.diff.low)}, ${fmt(r.diff.high)}]`">{{ fmt(r.diff.mean) }}</td>
               <td>{{ r.better }} / {{ r.tie }} / {{ r.worse }}</td>
               <td>{{ sig(r.t_p_holm) }}</td><td>{{ sig(r.wilcoxon_p_holm) }}</td>
               <td>
                 <b v-if="r.t_p_holm < 0.05 && (r.better > r.worse)" class="good">显著更好</b>
                 <b v-else-if="r.t_p_holm < 0.05" class="bad">显著更差</b>
-                <span v-else class="muted">无显著差异</span>
+                <span v-else class="muted">不显著</span>
               </td>
             </tr>
           </tbody>
