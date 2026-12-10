@@ -250,6 +250,16 @@ def register(application, profile: str) -> None:
             samples = list(f.states[run_id])
         return insight.series(samples)
 
+    @application.get(PREFIX + "/driver")
+    def driver(request: Request, vehicle_id: str | None = None):
+        """调度员手机端：当前运行中某辆调度车的任务（不取引擎锁，规划进行中也立即返回）。"""
+        f = flow(request)
+        run_id = f.run_id or next(iter(f.engines), None)
+        if run_id is None or run_id not in f.engines:
+            return {"run": None}
+        return insight.driver_view(f.view(run_id), list(runs.logs.get(run_id, [])),
+                                   runs.configs.get(run_id), vehicle_id)
+
     @application.get(PREFIX + "/runs/{run_id}/heat")
     def heat(run_id: str, request: Request, since: int = 0, risk_since: int = 0):
         engine = engine_of(request, run_id)

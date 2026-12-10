@@ -201,3 +201,23 @@ def test_weekday_background_demand_covers_every_hour():
     assert any(o["origin_id"] == "X1" for o in with_bg)   # 零散出行包括办公楼
     extra = weekday.expected_trips(stations, 30) - weekday.expected_trips(stations, 0)
     assert 30 * 15.5 * 0.5 < extra < 30 * 15.5            # 全天 15.5 小时，部分时段减半
+
+
+def test_driver_view_lists_tasks_with_reasons(client):
+    assert client.get("/api/sim/driver").json() == {"run": None}
+    run = client.post("/api/sim/runs", json={"config": {}}).json()
+    f = client.app_ref.state.v2
+    engine = f.engines[run["run_id"]]
+    found = None
+    while engine.now < 4 * 3600 and not found:
+        f.advance()
+        for vid in ("调度车1", "调度车2"):
+            d = client.get("/api/sim/driver", params={"vehicle_id": vid}).json()
+            if d["route"] and d["route"]["stops"]:
+                found = d
+    assert found, "早高峰应有调度任务"
+    assert found["vehicle"]["id"] in found["vehicle_ids"] and found["stations"]
+    stop = found["route"]["stops"][0]
+    assert stop["station_name"] and stop["action"] in ("pickup", "dropoff") and stop["quantity"] > 0
+    assert all(s["reason"] for s in found["route"]["stops"])
+    assert found["run"]["clock"].count(":") == 1

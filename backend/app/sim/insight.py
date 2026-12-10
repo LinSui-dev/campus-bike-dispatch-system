@@ -143,3 +143,81 @@ def heat(engine, risks: list, since: int = 0, risk_since: int = 0) -> dict:
     return {"station_ids": engine.heat_ids, "since": since, "next": since + len(rows),
             "time_sec": [t for t, _ in rows], "counts": [c for _, c in rows],
             "risk_since": risk_since, "risk_next": len(risks), "risks": risks[risk_since:]}
+
+
+EVENT_NAMES = {"event-activity-in": "体育馆活动 · 入场", "event-activity-out": "体育馆活动 · 散场",
+               "event-exam-week": "考试周 · 晚间自习", "event-roadwork": "教学区道路施工"}
+
+
+def _clock(start_minute: int, sec: float) -> str:
+    total = int(start_minute * 60 + sec)
+    return f"{total // 3600 % 24:02d}:{total // 60 % 60:02d}"
+
+
+def driver_view(raw: dict, log: list[dict], cfg: dict | None, vehicle_id: str | None) -> dict:
+    """调度员手机端：某辆调度车当前该做什么（去哪站、取送几辆、几点前到、为什么），以及全队概况。"""
+    state = public_state(raw, cfg=cfg)
+    start = state["start_minute"]
+    names = {s["id"]: s["name"] for s in state["stations"]}
+    vehicles = state["vehicles"]
+    ids = [v["id"] for v in vehicles]
+    vehicle = next((v for v in vehicles if v["id"] == vehicle_id), vehicles[0] if vehicles else None)
+    # 规划记录：按提交的路线 ID 找到对应的停靠原因与截止时刻
+    planned: dict[str, tuple[dict, dict]] = {}
+    for entry in log:
+        by_vehicle = {r["vehicle_id"]: r for r in entry["routes"]}
+        for rid in entry.get("submitted_route_ids", []):
+            route = by_vehicle.get(rid.rsplit("-", 1)[-1]) or next(
+                (r for v, r in by_vehicle.items() if rid.endswith("-" + v)), None)
+            if route:
+                planned[rid] = (entry, route)
+
+    def reason(entry: dict, stop: dict) -> str:
+        st = next((s for s in entry["stations"] if s["station_id"] == stop["station_id"]), {})
+        if stop["reason"] == "surplus" and st.get("overflow", 0) > 0:
+            return (f"腾位：预计 {_clock(start, st['first_full_sec'])} 停满" if st.get("first_full_sec") is not None
+                    else "腾位：预计停满")
+        if stop["reason"] == "surplus":
+            return "取车：车多，供给缺车站"
+        if stop["reason"] == "deficit" and st.get("first_shortage_sec") is not None:
+            return f"补车：预计 {_clock(start, st['first_shortage_sec'])} 缺车"
+        return {"deficit": "补车：预计缺车", "unload": "卸空车上余车"}.get(stop["reason"], stop["reason"])
+
+    def tasks(route: dict) -> list[dict]:
+        entry, plan = planned.get(route["id"], (None, None))
+        out = []
+        for i, s in enumerate(route["stops"]):
+            p = plan["stops"][i] if plan and i < len(plan["stops"]) else None
+            out.append({"index": i, "station_id": s["station_id"], "station_name": names.get(s["station_id"], s["station_id"]),
+                        "action": s["action"], "quantity": s["quantity"], "actual_quantity": s["actual_quantity"],
+                        "status": s["status"], "eta_sec": s["estimated_arrival_sec"], "not_before_sec": s["not_before_sec"],
+                        "deadline_sec": p.get("deadline_sec") if p else None,
+                        "reason": reason(entry, p) if p else ""})
+        return out
+
+    mine = [r for r in state["routes"] if vehicle and r["vehicle_id"] == vehicle["id"]]
+    active = next((r for r in mine if r["status"] == "active"), None)
+    queued = [r for r in mine if r["status"] == "queued"]
+    current = None
+    if active and vehicle:
+        current = {"id": active["id"], "stop_index": vehicle["stop_index"], "stops": tasks(active)}
+    elif queued:
+        current = {"id": queued[0]["id"], "stop_index": 0, "stops": tasks(queued[0]), "queued": True}
+    return {
+        "run": {"run_id": state["run_id"], "status": state["status"], "sim_time_sec": state["sim_time_sec"],
+                "clock": _clock(start, state["sim_time_sec"]), "start_minute": start,
+                "scenario_name": state["scenario_name"], "speed": state["current_speed"]},
+        "vehicle_ids": ids,
+        "vehicle": vehicle and (vehicle | {"station_name": names.get(vehicle["station_id"], vehicle["station_id"])}),
+        "route": current,
+        "queued_routes": max(0, len(queued) - (0 if active else 1)),
+        "fleet": [{"id": v["id"], "status": v["status"], "cargo": v["cargo"], "capacity": v["capacity"],
+                   "station_name": names.get(v["station_id"], v["station_id"])} for v in vehicles],
+        "stations": [{"id": s["id"], "name": s["name"], "x": s["x"], "y": s["y"], "stock": s.get("stock", 0),
+                      "capacity": s["capacity"]} for s in state["stations"] if s.get("active", True)],
+        "closed_edge_ids": sorted({e for ev in state["events"] if ev["status"] == "active" for e in ev["closed_edge_ids"]}),
+        "notices": [{"id": ev["id"], "name": EVENT_NAMES.get(ev["id"], ev["id"]), "status": ev["status"],
+                     "time": f"{_clock(start, ev['start_sec'])}–{_clock(start, ev['end_sec'])}"}
+                    for ev in state["events"] if ev["status"] != "ended"],
+        "metrics": {k: state["metrics"][k] for k in ("borrow_success_rate", "borrow_failed", "picked")},
+    }
