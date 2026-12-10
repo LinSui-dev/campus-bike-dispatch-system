@@ -117,13 +117,13 @@ const chartOption = computed(() => {
     xAxis: { type: 'category', data: rows.map(r => r.label), axisLabel: { interval: 0 } },
     yAxis: { type: 'value', scale: true, name: metricInfo.value?.unit },
     series: [
-      { type: 'bar', name: '均值', data: rows.map(r => (r.metrics[metric.value].mean ?? 0) * k), itemStyle: { color: '#5d9cec' }, barMaxWidth: 46 },
+      { type: 'bar', name: '均值', data: rows.map(r => (r.metrics[metric.value].mean ?? 0) * k), itemStyle: { color: '#2563eb', borderRadius: [6, 6, 0, 0] }, barMaxWidth: 46 },
       { type: 'custom', name: '95% 置信区间', data: rows.map((r, i) => [i, (r.metrics[metric.value].low ?? 0) * k, (r.metrics[metric.value].high ?? 0) * k]),
         renderItem: (_: unknown, api: any) => {
           const lo = api.coord([api.value(0), api.value(1)])
           const hi = api.coord([api.value(0), api.value(2)])
           const w = 10
-          const style = { stroke: '#1b2631', lineWidth: 1.5 }
+          const style = { stroke: '#0f172a', lineWidth: 1.5 }
           return { type: 'group', children: [
             { type: 'line', shape: { x1: lo[0], y1: lo[1], x2: hi[0], y2: hi[1] }, style },
             { type: 'line', shape: { x1: lo[0] - w, y1: lo[1], x2: lo[0] + w, y2: lo[1] }, style },

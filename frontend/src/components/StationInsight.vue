@@ -18,11 +18,11 @@ const fOption = computed(() => {
     xAxis: { type: 'category', name: '库存 x', nameLocation: 'middle', nameGap: 22, data: i.unsatisfaction.map((_, x) => x) },
     yAxis: { type: 'value', name: 'F(x)', nameGap: 8 },
     series: [{
-      type: 'line', name: '预计失败次数', data: i.unsatisfaction, symbol: 'none', smooth: true, lineStyle: { width: 2.5, color: '#1f618d' },
-      markArea: { silent: true, itemStyle: { color: 'rgba(30,132,73,0.13)' }, data: [[{ xAxis: low, name: '可接受区间' }, { xAxis: high }]] },
+      type: 'line', name: '预计失败次数', data: i.unsatisfaction, symbol: 'none', smooth: true, lineStyle: { width: 2.5, color: '#2563eb' },
+      markArea: { silent: true, itemStyle: { color: 'rgba(22,163,74,0.10)' }, data: [[{ xAxis: low, name: '可接受区间' }, { xAxis: high }]] },
       markLine: { symbol: 'none', label: { formatter: '{b}' }, data: [
-        { xAxis: i.optimal, name: '最优 x*=' + i.optimal, lineStyle: { color: '#1e8449', type: 'solid' } },
-        { xAxis: Math.min(i.stock, i.capacity), name: '当前 ' + i.stock, lineStyle: { color: '#c0392b', type: 'dashed' } },
+        { xAxis: i.optimal, name: '最优 x*=' + i.optimal, lineStyle: { color: '#16a34a', type: 'solid' } },
+        { xAxis: Math.min(i.stock, i.capacity), name: '当前 ' + i.stock, lineStyle: { color: '#dc2626', type: 'dashed' } },
       ] },
     }],
   }
@@ -36,11 +36,11 @@ const pathOption = computed(() => {
     xAxis: { type: 'category', data: i.forecast_path.map(([s]) => t(s)), axisLabel: { interval: 'auto' } },
     yAxis: { type: 'value', min: (v: { min: number }) => Math.min(0, Math.floor(v.min)), max: (v: { max: number }) => Math.max(i.capacity, Math.ceil(v.max)) },
     series: [{
-      type: 'line', name: '预测库存（不调度）', data: i.forecast_path.map(([, v]) => v), symbol: 'none', lineStyle: { color: '#d35400', width: 2 },
-      areaStyle: { color: 'rgba(211,84,0,0.08)' },
+      type: 'line', name: '预测库存（不调度）', data: i.forecast_path.map(([, v]) => v), symbol: 'none', lineStyle: { color: '#f59e0b', width: 2 },
+      areaStyle: { color: 'rgba(245,158,11,0.10)' },
       markLine: { symbol: 'none', silent: true, data: [
-        { yAxis: 0, name: '缺车线', lineStyle: { color: '#c0392b' }, label: { formatter: '缺车' } },
-        { yAxis: i.capacity, name: '满站线', lineStyle: { color: '#6c3fb5' }, label: { formatter: '满站' } },
+        { yAxis: 0, name: '缺车线', lineStyle: { color: '#dc2626' }, label: { formatter: '缺车' } },
+        { yAxis: i.capacity, name: '满站线', lineStyle: { color: '#7c3aed' }, label: { formatter: '满站' } },
       ] },
     }],
   }
@@ -55,7 +55,7 @@ const historyOption = computed(() => {
     tooltip: { trigger: 'axis' },
     xAxis: { type: 'category', data: s.time_sec.map(t), axisLabel: { interval: 'auto' } },
     yAxis: { type: 'value', max: ins.value!.capacity },
-    series: [{ type: 'line', data: s.stocks[id], symbol: 'none', step: 'end', lineStyle: { color: '#117a65' }, areaStyle: { color: 'rgba(17,122,101,0.1)' } }],
+    series: [{ type: 'line', data: s.stocks[id], symbol: 'none', step: 'end', lineStyle: { color: '#0ea5e9' }, areaStyle: { color: 'rgba(14,165,233,0.10)' } }],
   }
 })
 </script>

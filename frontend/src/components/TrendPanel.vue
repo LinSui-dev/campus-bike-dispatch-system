@@ -12,19 +12,19 @@ const base = (y: any) => ({
 const rateOption = computed(() => ({
   ...base({ type: 'value', min: (v: { min: number }) => Math.max(0, Math.floor(v.min * 20) / 20), max: 1,
     axisLabel: { formatter: (v: number) => Math.round(v * 100) + '%' } }),
-  series: [{ type: 'line', name: '累计借车成功率', symbol: 'none', data: sim.series?.borrow_success_rate ?? [], lineStyle: { color: '#1e8449' } }],
+  series: [{ type: 'line', name: '累计借车成功率', symbol: 'none', data: sim.series?.borrow_success_rate ?? [], lineStyle: { color: '#16a34a' }, areaStyle: { color: 'rgba(22,163,74,0.08)' } }],
 }))
 const stationOption = computed(() => ({
   ...base({ type: 'value', minInterval: 1 }),
   legend: { top: 0, right: 0, itemWidth: 14 },
   series: [
-    { type: 'line', name: '空站数', symbol: 'none', step: 'end', data: sim.series?.empty_stations ?? [], lineStyle: { color: '#c0392b' }, areaStyle: { color: 'rgba(192,57,43,0.1)' } },
-    { type: 'line', name: '忙碌调度车', symbol: 'none', step: 'end', data: sim.series?.busy_vehicles ?? [], lineStyle: { color: '#7d3cc8' } },
+    { type: 'line', name: '空站数', symbol: 'none', step: 'end', data: sim.series?.empty_stations ?? [], lineStyle: { color: '#dc2626' }, itemStyle: { color: '#dc2626' }, areaStyle: { color: 'rgba(220,38,38,0.08)' } },
+    { type: 'line', name: '忙碌调度车', symbol: 'none', step: 'end', data: sim.series?.busy_vehicles ?? [], lineStyle: { color: '#2563eb' }, itemStyle: { color: '#2563eb' } },
   ],
 }))
 const cargoOption = computed(() => ({
   ...base({ type: 'value', minInterval: 1 }),
-  series: [{ type: 'line', name: '车队在载单车', symbol: 'none', step: 'end', data: sim.series?.fleet_cargo ?? [], lineStyle: { color: '#d35400' }, areaStyle: { color: 'rgba(211,84,0,0.1)' } }],
+  series: [{ type: 'line', name: '车队在载单车', symbol: 'none', step: 'end', data: sim.series?.fleet_cargo ?? [], lineStyle: { color: '#f59e0b' }, areaStyle: { color: 'rgba(245,158,11,0.12)' } }],
 }))
 </script>
 

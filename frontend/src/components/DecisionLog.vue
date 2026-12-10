@@ -37,8 +37,8 @@ const alnsOption = computed(() => {
     xAxis: { type: 'category', name: '迭代', nameLocation: 'middle', nameGap: 20, data: s.history.map((_, i) => i + 1) },
     yAxis: { type: 'value', scale: true, name: '目标值' },
     series: [{
-      type: 'line', data: s.history, symbol: 'none', step: 'end', lineStyle: { color: '#7d3cc8', width: 2 },
-      markLine: { symbol: 'none', data: [{ yAxis: s.baseline_cost, name: '最近邻初始解', label: { formatter: '最近邻 {c}' }, lineStyle: { color: '#7f8c8d', type: 'dashed' } }] },
+      type: 'line', data: s.history, symbol: 'none', step: 'end', lineStyle: { color: '#2563eb', width: 2 }, areaStyle: { color: 'rgba(37,99,235,0.08)' },
+      markLine: { symbol: 'none', data: [{ yAxis: s.baseline_cost, name: '最近邻初始解', label: { formatter: '最近邻 {c}' }, lineStyle: { color: '#94a3b8', type: 'dashed' } }] },
     }],
   }
 })

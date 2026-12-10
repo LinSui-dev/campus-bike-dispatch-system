@@ -28,20 +28,20 @@ export const eventName: Record<string, string> = {
 
 /** 站点库存占比 → 颜色（缺车红、偏少橙、正常绿、偏满蓝、满站紫）。热力图后续按参考项目重做。 */
 export function stockColor(stock: number, capacity: number) {
-  if (stock <= 0) return '#c0392b'
+  if (stock <= 0) return '#dc2626'
   const r = stock / capacity
-  if (r >= 1) return '#6c3fb5'
-  if (r < 0.2) return '#e67e22'
-  if (r > 0.85) return '#2471a3'
-  return '#1e8449'
+  if (r >= 1) return '#7c3aed'
+  if (r < 0.2) return '#f59e0b'
+  if (r > 0.85) return '#3b82f6'
+  return '#16a34a'
 }
 
-const VEHICLE_COLORS = ['#7d3cc8', '#d35400', '#117a65', '#b03a2e', '#2e4053', '#9a7d0a']
+const VEHICLE_COLORS = ['#7c3aed', '#ea580c', '#0d9488', '#db2777', '#334155', '#ca8a04']
 /** 每辆调度车的固定颜色（按车辆在车队中的序号）。 */
 export const colorOf = (id: string, ids: string[]) =>
   VEHICLE_COLORS[Math.max(0, ids.indexOf(id)) % VEHICLE_COLORS.length]
 
 export const ZONE_COLORS: Record<string, string> = {
-  宿舍: '#2e86c1', 教学: '#d35400', 图书馆: '#8e44ad', 食堂: '#27ae60', 体育: '#b7950b', 活动: '#c0392b', 办公: '#5d6d7e',
+  宿舍: '#3b82f6', 教学: '#ea580c', 图书馆: '#8b5cf6', 食堂: '#16a34a', 体育: '#ca8a04', 活动: '#dc2626', 办公: '#64748b',
 }
-export const zoneColor = (zone?: string) => ZONE_COLORS[zone ?? ''] ?? '#7f8c8d'
+export const zoneColor = (zone?: string) => ZONE_COLORS[zone ?? ''] ?? '#94a3b8'

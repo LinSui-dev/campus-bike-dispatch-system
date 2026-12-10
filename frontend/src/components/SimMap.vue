@@ -46,7 +46,7 @@ function drawRoads() {
     const blocked = closed.value.has(road.id)
     if (!showRoads.value && !blocked) continue
     L.polyline(road.polyline.map(ll), {
-      color: blocked ? '#c0392b' : road.cross_campus ? '#1f618d' : '#7f8c8d',
+      color: blocked ? '#dc2626' : road.cross_campus ? '#2563eb' : '#64748b',
       weight: blocked ? 6 : road.cross_campus ? 4 : 2.5, opacity: blocked ? 0.95 : 0.7,
       dashArray: blocked ? '6 6' : undefined, interactive: false,
     }).addTo(roadLayer)
@@ -92,7 +92,7 @@ function drawRoutes() {
   const byId = stationById.value
   for (const route of props.routes) {
     const vehicle = props.vehicles.find(v => v.route_id === route.id) ?? null
-    const color = route.vehicle_id ? vehicleColor(route.vehicle_id) : '#566573'
+    const color = route.vehicle_id ? vehicleColor(route.vehicle_id) : '#475569'
     const queued = route.status === 'queued'
     const from = queued ? 0 : (vehicle?.stop_index ?? 0)
     const remaining = route.stops.slice(from)
@@ -178,7 +178,7 @@ function drawEvents() {
     const st = focus ? byId.get(focus) : undefined
     if (!st) continue
     L.circle(ll([st.x, st.y]), {
-      radius: 170, color: '#d68910', weight: 2, fillColor: '#f5b041',
+      radius: 170, color: '#d97706', weight: 2, fillColor: '#fbbf24',
       fillOpacity: e.status === 'active' ? 0.25 : 0.1, dashArray: e.status === 'active' ? undefined : '6 6', interactive: false,
     }).addTo(eventLayer)
   }
@@ -233,7 +233,7 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
     </div>
     <div v-if="editing" class="map-legend">
       <span v-for="(c, z) in ZONE_COLORS" :key="z"><i :style="{ background: c }" />{{ z }}</span>
-      <span><i style="background:#bbb;opacity:.5" />未启用</span><span>数字 = 车位数</span>
+      <span><i style="background:#94a3b8;opacity:.5" />未启用</span><span>数字 = 车位数</span>
     </div>
     <div v-else-if="heat" class="map-legend heat-legend">
       <template v-if="heat.twoTone">
@@ -247,9 +247,9 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
       <span>圆圈数字 = 当前库存</span>
     </div>
     <div v-else class="map-legend">
-      <span><i style="background:#c0392b" />缺车</span><span><i style="background:#e67e22" />偏少</span>
-      <span><i style="background:#1e8449" />正常</span><span><i style="background:#2471a3" />偏满</span>
-      <span><i style="background:#6c3fb5" />满站</span>
+      <span><i style="background:#dc2626" />缺车</span><span><i style="background:#f59e0b" />偏少</span>
+      <span><i style="background:#16a34a" />正常</span><span><i style="background:#3b82f6" />偏满</span>
+      <span><i style="background:#7c3aed" />满站</span>
       <span><i class="line" />封路</span><span><i class="ring" />活动范围</span>
     </div>
   </div>

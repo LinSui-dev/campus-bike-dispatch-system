@@ -8,13 +8,30 @@ import { CanvasRenderer } from 'echarts/renderers'
 echarts.use([LineChart, BarChart, ScatterChart, CustomChart, GridComponent, TooltipComponent, LegendComponent,
   MarkLineComponent, MarkAreaComponent, MarkPointComponent, CanvasRenderer])
 
+/** 与「浅色浮层」主题一致的图表配色：蓝 / 天蓝 / 琥珀 / 红 / 紫 / 绿，浅色虚线网格，深色提示框。 */
+const AXIS = { axisLine: { lineStyle: { color: '#d4dbe3' } }, axisTick: { show: false }, axisLabel: { color: '#64748b' },
+  nameTextStyle: { color: '#94a3b8' }, splitLine: { lineStyle: { color: '#eef1f4', type: 'dashed' } } }
+echarts.registerTheme('campus', {
+  color: ['#2563eb', '#0ea5e9', '#f59e0b', '#dc2626', '#7c3aed', '#16a34a'],
+  backgroundColor: 'transparent',
+  textStyle: { fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif', color: '#334155' },
+  categoryAxis: { ...AXIS, splitLine: { show: false } },
+  valueAxis: { ...AXIS, axisLine: { show: false } },
+  legend: { textStyle: { color: '#334155' }, icon: 'roundRect', itemHeight: 8 },
+  tooltip: { backgroundColor: 'rgba(15,23,42,0.92)', borderWidth: 0, padding: [6, 10], textStyle: { color: '#f8fafc', fontSize: 12 },
+    extraCssText: 'border-radius:8px;box-shadow:0 6px 20px rgba(15,23,42,.18);',
+    axisPointer: { lineStyle: { color: '#94a3b8', type: 'dashed' } } },
+  line: { lineStyle: { width: 2 }, symbolSize: 5 },
+  markLine: { label: { color: '#475569' } },
+})
+
 const props = withDefaults(defineProps<{ option: any; height?: number }>(), { height: 200 })
 const el = ref<HTMLDivElement>()
 let chart: echarts.ECharts | null = null
 let observer: ResizeObserver | null = null
 
 onMounted(() => {
-  chart = echarts.init(el.value!)
+  chart = echarts.init(el.value!, 'campus')
   chart.setOption(props.option)
   observer = new ResizeObserver(() => chart?.resize())
   observer.observe(el.value!)
