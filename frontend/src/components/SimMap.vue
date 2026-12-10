@@ -1,0 +1,199 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import L from 'leaflet'
+import type { LayerGroup, Map as LeafletMap, Marker } from 'leaflet'
+import { colorOf, stockColor, vehicleStatus } from '../sim/format'
+import type { ActiveRoute, Point, Road, SimEvent, Station, Vehicle } from '../sim/types'
+
+const props = defineProps<{
+  width: number; height: number; imageUrl: string; profile: string
+  roads: Road[]; stations: Station[]; vehicles: Vehicle[]; routes: ActiveRoute[]; events: SimEvent[]
+  selected: string | null
+}>()
+const emit = defineEmits<{ select: [id: string | null] }>()
+
+const el = ref<HTMLDivElement>()
+const showRoads = ref(false)
+const showRoutes = ref(true)
+const vehicleColor = (id: string) => colorOf(id, props.vehicles.map(v => v.id))
+
+let map: LeafletMap
+let roadLayer: LayerGroup, routeLayer: LayerGroup, stationLayer: LayerGroup, vehicleLayer: LayerGroup, eventLayer: LayerGroup
+const stationMarkers = new Map<string, Marker>()
+const vehicleMarkers = new Map<string, Marker>()
+let observer: ResizeObserver
+
+const ll = ([x, y]: Point) => L.latLng(props.height - y, x)
+const bounds = () => L.latLngBounds([0, 0], [props.height, props.width])
+const stationById = computed(() => new Map(props.stations.map(s => [s.id, s])))
+const closed = computed(() => new Set(props.events.filter(e => e.status === 'active').flatMap(e => e.closed_edge_ids)))
+
+function fit() { map.fitBounds(bounds(), { padding: [8, 8], animate: false }) }
+
+function drawRoads() {
+  roadLayer.clearLayers()
+  for (const road of props.roads) {
+    const blocked = closed.value.has(road.id)
+    if (!showRoads.value && !blocked) continue
+    L.polyline(road.polyline.map(ll), {
+      color: blocked ? '#c0392b' : road.cross_campus ? '#1f618d' : '#7f8c8d',
+      weight: blocked ? 6 : road.cross_campus ? 4 : 2.5, opacity: blocked ? 0.95 : 0.7,
+      dashArray: blocked ? '6 6' : undefined, interactive: false,
+    }).addTo(roadLayer)
+  }
+}
+
+function stationIcon(s: Station) {
+  const stock = s.stock ?? s.initial_stock ?? 0
+  const node = document.createElement('div')
+  node.className = 'st' + (s.id === props.selected ? ' sel' : '')
+  node.style.setProperty('--c', stockColor(stock, s.capacity))
+  node.innerHTML = `<b>${stock}</b>`
+  return L.divIcon({ html: node, className: 'st-wrap', iconSize: [30, 30], iconAnchor: [15, 15] })
+}
+
+function drawStations() {
+  const ids = new Set(props.stations.map(s => s.id))
+  for (const [id, m] of stationMarkers) if (!ids.has(id)) { stationLayer.removeLayer(m); stationMarkers.delete(id) }
+  for (const s of props.stations) {
+    const stock = s.stock ?? s.initial_stock ?? 0
+    const tip = `${s.name}　${stock} / ${s.capacity} 辆`
+    let m = stationMarkers.get(s.id)
+    if (!m) {
+      m = L.marker(ll([s.x, s.y]), { icon: stationIcon(s), keyboard: false }).bindTooltip(tip, { direction: 'top', offset: [0, -14] })
+      m.on('click', () => emit('select', s.id))
+      m.addTo(stationLayer)
+      stationMarkers.set(s.id, m)
+    } else {
+      m.setIcon(stationIcon(s)).setTooltipContent(tip)
+    }
+    m.setZIndexOffset(s.id === props.selected ? 500 : 0)
+  }
+}
+
+function drawRoutes() {
+  routeLayer.clearLayers()
+  if (!showRoutes.value) return
+  const byId = stationById.value
+  for (const route of props.routes) {
+    const vehicle = props.vehicles.find(v => v.route_id === route.id) ?? null
+    const color = route.vehicle_id ? vehicleColor(route.vehicle_id) : '#566573'
+    const queued = route.status === 'queued'
+    const from = queued ? 0 : (vehicle?.stop_index ?? 0)
+    const remaining = route.stops.slice(from)
+    if (!queued && vehicle?.leg) {
+      L.polyline(vehicle.leg.polyline.map(ll), { color, weight: 5, opacity: 0.9, interactive: false }).addTo(routeLayer)
+    }
+    const points = remaining.map(s => byId.get(s.station_id)).filter(Boolean) as Station[]
+    if (points.length > 1) {
+      L.polyline(points.map(s => ll([s.x, s.y])), {
+        color, weight: 3, opacity: queued ? 0.45 : 0.75, dashArray: '7 7', interactive: false,
+      }).addTo(routeLayer)
+    }
+    remaining.forEach((stop, i) => {
+      const st = byId.get(stop.station_id)
+      if (!st) return
+      const sign = stop.action === 'pickup' ? '+' : '−'
+      const badge = document.createElement('div')
+      badge.className = 'stop-badge' + (queued ? ' queued' : '')
+      badge.style.setProperty('--c', color)
+      badge.textContent = `${i + 1} ${sign}${stop.quantity}`
+      L.marker(ll([st.x, st.y]), {
+        icon: L.divIcon({ html: badge, className: 'stop-wrap', iconSize: [44, 18], iconAnchor: [-12, 26 + i * 2] }),
+        interactive: false, zIndexOffset: 700,
+      }).addTo(routeLayer)
+    })
+  }
+}
+
+function drawVehicles() {
+  const ids = new Set(props.vehicles.map(v => v.id))
+  for (const [id, m] of vehicleMarkers) if (!ids.has(id)) { vehicleLayer.removeLayer(m); vehicleMarkers.delete(id) }
+  const stacked = new Map<string, number>()
+  for (const v of props.vehicles) {
+    const key = v.position.map(n => Math.round(n)).join(',')
+    const offset = stacked.get(key) ?? 0
+    stacked.set(key, offset + 1)
+    const node = document.createElement('div')
+    node.className = 'veh' + (v.status === 'blocked' ? ' blocked' : '')
+    node.style.setProperty('--c', vehicleColor(v.id))
+    node.innerHTML = `<span>🚚</span><small>${v.cargo}/${v.capacity}</small>`
+    const icon = L.divIcon({ html: node, className: 'veh-wrap', iconSize: [46, 22], iconAnchor: [23 - offset * 26, 34] })
+    const tip = `${v.id}　${vehicleStatus[v.status]}　车上 ${v.cargo}/${v.capacity} 辆`
+    let m = vehicleMarkers.get(v.id)
+    if (!m) {
+      m = L.marker(ll(v.position), { icon, zIndexOffset: 900, keyboard: false }).bindTooltip(tip).addTo(vehicleLayer)
+      vehicleMarkers.set(v.id, m)
+    } else {
+      m.setLatLng(ll(v.position)).setIcon(icon).setTooltipContent(tip)
+    }
+  }
+}
+
+function drawEvents() {
+  eventLayer.clearLayers()
+  const byId = stationById.value
+  for (const e of props.events) {
+    if (e.kind !== 'activity' || e.status === 'ended') continue
+    const counts = new Map<string, number>()
+    for (const od of e.demand_adjustments) {
+      for (const sid of [od.origin_id, od.destination_id]) counts.set(sid, (counts.get(sid) ?? 0) + 1)
+    }
+    const focus = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+    const st = focus ? byId.get(focus) : undefined
+    if (!st) continue
+    L.circle(ll([st.x, st.y]), {
+      radius: 170, color: '#d68910', weight: 2, fillColor: '#f5b041',
+      fillOpacity: e.status === 'active' ? 0.25 : 0.1, dashArray: e.status === 'active' ? undefined : '6 6', interactive: false,
+    }).addTo(eventLayer)
+  }
+}
+
+onMounted(() => {
+  map = L.map(el.value!, { crs: L.CRS.Simple, minZoom: -4, maxZoom: 2, zoomSnap: 0.25, attributionControl: false, zoomControl: true })
+  const asset = (file: string) => new URL(file, new URL(props.imageUrl, location.href)).href
+  const base = props.profile === 'campus' ? asset('campus-map.svg') : props.imageUrl
+  L.imageOverlay(base, bounds(), { className: 'map-base' }).addTo(map)
+  if (props.profile === 'campus') L.imageOverlay(asset('campus-map-labels.svg'), bounds(), { opacity: 0.85 }).addTo(map)
+  roadLayer = L.layerGroup().addTo(map)
+  eventLayer = L.layerGroup().addTo(map)
+  routeLayer = L.layerGroup().addTo(map)
+  stationLayer = L.layerGroup().addTo(map)
+  vehicleLayer = L.layerGroup().addTo(map)
+  map.on('click', () => emit('select', null))
+  // 用户拖动或缩放之前，容器尺寸变化时始终重新适配全图（初次挂载时容器可能尚未定型）
+  let touched = false
+  el.value!.addEventListener('mousedown', () => { touched = true })
+  el.value!.addEventListener('wheel', () => { touched = true }, { passive: true })
+  map.setView(bounds().getCenter(), -3)
+  drawRoads(); drawEvents(); drawRoutes(); drawStations(); drawVehicles()
+  observer = new ResizeObserver(() => {
+    if (!el.value?.clientWidth || !el.value.clientHeight) return
+    map.invalidateSize({ animate: false })
+    if (!touched) fit()
+  })
+  observer.observe(el.value!)
+})
+watch([showRoads, closed], () => map && drawRoads())
+watch(() => props.events, () => map && drawEvents())
+watch(() => [props.routes, props.vehicles, showRoutes.value], () => { if (map) { drawRoutes(); drawVehicles() } })
+watch(() => [props.stations, props.selected], () => map && drawStations())
+onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
+</script>
+
+<template>
+  <div class="map-box">
+    <div ref="el" class="map" />
+    <div class="map-tools">
+      <label><input v-model="showRoutes" type="checkbox" />调度路线</label>
+      <label><input v-model="showRoads" type="checkbox" />道路</label>
+      <button class="ghost" @click="fit">全图</button>
+    </div>
+    <div class="map-legend">
+      <span><i style="background:#c0392b" />缺车</span><span><i style="background:#e67e22" />偏少</span>
+      <span><i style="background:#1e8449" />正常</span><span><i style="background:#2471a3" />偏满</span>
+      <span><i style="background:#6c3fb5" />满站</span>
+      <span><i class="line" />封路</span><span><i class="ring" />活动范围</span>
+    </div>
+  </div>
+</template>
