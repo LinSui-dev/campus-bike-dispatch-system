@@ -4,7 +4,8 @@
 """
 import copy
 
-from app.dispatch.v2_adapter import V2DispatchService, idle_vehicles, make_engine_planner
+from app.dispatch.v2_adapter import (V2DispatchService, estimated_route_end, idle_vehicles,
+                                     make_engine_planner, plannable_vehicles)
 from contracts.python_interfaces import NetworkError
 
 from .graph_network import GraphNetwork
@@ -98,3 +99,89 @@ def test_v2_dispatch_service_skips_unreachable_od():
     assert raised
     sd = V2DispatchService().estimate(st, sc, params(), net)
     assert {r["station_id"] for r in sd["stations"]} == {"V", "X"}
+
+
+# ---- 忙碌车辆排队：车辆全忙时，给“下一次检查前跑完”的车追加排队路线 ----
+
+def busy_truck(vid="t1", *, due=240, last_eta=240, last_qty=5, status="loaded_travel"):
+    """t1 已在 S 取 5 辆，正载货驶向 A 卸 5 辆（停靠点 1）。默认按计划于 240 秒到达 A。"""
+    route = {"id": "r1", "vehicle_id": vid, "status": "active",
+             "stops": [{"station_id": "S", "action": "pickup", "quantity": last_qty, "actual_quantity": last_qty,
+                        "estimated_arrival_sec": 0, "arrival_sec": 0, "status": "completed"},
+                       {"station_id": "A", "action": "dropoff", "quantity": last_qty, "actual_quantity": 0,
+                        "estimated_arrival_sec": last_eta, "arrival_sec": None, "status": "travelling"}]}
+    truck = vehicle(vid, at="S", status=status, cargo=last_qty, route_id="r1")
+    truck.update(stop_index=1, due_sec=due)
+    return truck, route
+
+
+def busy_view(truck, route, *, extra=(), interval=None, queued=()):
+    v = view([truck, *extra], routes=[route, *queued], claims={"pickup": {}, "dropoff": {"A": 5}})
+    if interval is not None:
+        v["state"]["context"] = {"check_interval_sec": interval}
+    return v
+
+
+def test_route_end_hand_calculation():
+    """按时到达：240 + 5 辆 × 6 秒 = 270；本段晚到 100 秒（due=340）则整体顺延到 370。"""
+    truck, route = busy_truck()
+    assert estimated_route_end(truck, route, 0, 6) == 270
+    late, route = busy_truck(due=340)
+    assert estimated_route_end(late, route, 0, 6) == 370
+    unloading, route = busy_truck(status="unloading")
+    route["stops"][1]["arrival_sec"] = 300          # 装卸中按实际到站时刻计算延误
+    assert estimated_route_end(unloading, route, 0, 6) == 330
+    route["stops"][1]["estimated_arrival_sec"] = None
+    assert estimated_route_end(unloading, route, 0, 6) is None
+
+
+def test_busy_vehicle_finishing_before_next_check_gets_queued_route():
+    """车辆全忙：t1 预计 270 秒在 A 卸完，早于下一次检查（900 秒），从 A、270 秒出发规划一条排队路线。"""
+    truck, route = busy_truck()
+    v = busy_view(truck, route)
+    cursors = plannable_vehicles(v["state"]["fleet"], 0, 900, 6)
+    assert cursors == [{"id": "t1", "capacity": 20, "station_id": "A", "available_sec": 270,
+                        "load": 0, "locked_stop": None}]
+    plans = make_engine_planner("nearest_neighbor")(v)
+    assert [p["vehicle_id"] for p in plans] == ["t1"]          # 指定车辆，进入 A 的队列等待该车
+    stops = plans[0]["stops"]
+    assert stops[0]["estimated_arrival_sec"] >= 270
+    load = 0
+    for s in stops:
+        load += s["quantity"] if s["action"] == "pickup" else -s["quantity"]
+        assert 0 <= load <= 20
+    assert load == 0
+    assert any(s["station_id"] == "V" and s["action"] == "dropoff" for s in stops)
+
+
+def test_old_behaviour_available_for_comparison():
+    truck, route = busy_truck()
+    assert make_engine_planner("nearest_neighbor", queue_busy=False)(busy_view(truck, route)) == []
+
+
+def test_busy_vehicle_not_queued_when_finishing_after_next_check_or_blocked():
+    late, route = busy_truck(last_eta=1000, due=1000)          # 1000 + 30 > 900
+    assert plannable_vehicles(busy_view(late, route)["state"]["fleet"], 0, 900, 6) == []
+    truck, route = busy_truck()                                 # 间隔取自 A 快照的 context：270 > 120
+    assert make_engine_planner("nearest_neighbor")(busy_view(truck, route, interval=120)) == []
+    blocked, route = busy_truck(status="blocked")
+    assert plannable_vehicles(busy_view(blocked, route)["state"]["fleet"], 0, 900, 6) == []
+    truck, route = busy_truck()                                 # 已有指定给 t1 的排队路线：不再追加
+    queued = {"id": "r2", "vehicle_id": "t1", "status": "queued", "stops": []}
+    assert plannable_vehicles(busy_view(truck, route, queued=[queued])["state"]["fleet"], 0, 900, 6) == []
+
+
+def test_idle_and_busy_vehicles_planned_together_without_double_claims():
+    """t2 空闲在 S、t1 270 秒后在 A 空闲：一起规划，取车总量不超过 S 的现有库存减承诺量。"""
+    truck, route = busy_truck()
+    v = busy_view(truck, route, extra=[vehicle("t2")])
+    cursors = plannable_vehicles(v["state"]["fleet"], 0, 900, 6)
+    assert [(c["id"], c["station_id"], c["available_sec"]) for c in cursors] == [("t1", "A", 270), ("t2", "S", 0)]
+    plans = make_engine_planner("nearest_neighbor")(v)
+    picked = {}
+    for p in plans:
+        for s in p["stops"]:
+            if s["action"] == "pickup":
+                picked[s["station_id"]] = picked.get(s["station_id"], 0) + s["quantity"]
+    assert all(q <= {"S": 30, "V": 2, "A": 10}[sid] for sid, q in picked.items())
+    assert len({p["id"] for p in plans}) == len(plans)
