@@ -51,6 +51,8 @@ GROUPS: list[dict[str, Any]] = [
                 "工作日（按课表）：按上下课和三餐生成潮汐需求，早 7 点车大多在宿舍；其余为原始数据"),
         _num("demand.scale", "需求强度", "×", 1.0, 0.2, 4.0, 0.1, integer=False,
              help="所有起终点的骑行需求率统一乘以该倍数"),
+        _num("demand.background_per_hour", "平时零散出行", "次/小时", weekday.DEFAULT_BACKGROUND_PER_HOUR, 0, 300, 5,
+             help="工作日场景：上下课和饭点之外全校每小时的零散骑行（上课时段减半），也受需求强度影响"),
         _bool("events.activity", "体育馆大型活动", True, "活动开始前大量到场、结束后集中散场"),
         _bool("events.exam_week", "考试周", False, "晚间自习需求上升（仅全天上课日）"),
         _bool("events.roadwork", "教学区道路施工", True,
@@ -217,7 +219,7 @@ def build(manager, profile: str, cfg: dict) -> tuple[dict, dict]:
                           "safety_stock": d["safety_stock"], "max_dispatch": d["max_dispatch"]}}
     snapshot, _ = manager.snapshot_config(request)
     if generated:      # 按当前启用站点的属性与车位生成需求；初始库存即站点设置里的“早 7 点库存”
-        snapshot["scenario"] = weekday.scenario(snapshot["stations"])
+        snapshot["scenario"] = weekday.scenario(snapshot["stations"], cfg["demand"]["background_per_hour"])
     scale = float(cfg["demand"]["scale"])
     for od in snapshot["scenario"]["od_demands"]:
         od["rate_per_min"] = od["rate_per_min"] * scale

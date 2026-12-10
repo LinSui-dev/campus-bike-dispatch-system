@@ -138,8 +138,8 @@ def test_weekday_demand_follows_station_roles_and_capacity():
         {"id": "C1", "zone": "食堂", "campus": "main", "capacity": 40, "active": True},
         {"id": "X1", "zone": "办公", "campus": "main", "capacity": 40, "active": True},
     ]
-    ods = {(o["origin_id"], o["destination_id"]): o for o in weekday.od_demands(stations)}
-    assert not any("X1" in pair for pair in ods)                       # 办公楼不参与通勤
+    ods = {(o["origin_id"], o["destination_id"]): o for o in weekday.od_demands(stations, background_per_hour=0)}
+    assert not any("X1" in pair for pair in ods)                       # 办公楼不参与上下课通勤
 
     def morning(dest):    # 07:25–08:00 宿舍 → 教学楼
         return sum(p["multiplier"] * (p["end_min"] - p["start_min"]) for p in ods["D1", dest]["periods"]
@@ -147,4 +147,24 @@ def test_weekday_demand_follows_station_roles_and_capacity():
     assert morning("T2") == pytest.approx(2 * morning("T1"), rel=1e-6)   # 到达量与车位成正比
     assert morning("T1") == pytest.approx(0.8 * 50, rel=0.05)
     doubled = [s | {"capacity": s["capacity"] * 2} for s in stations]
-    assert weekday.expected_trips(doubled) == pytest.approx(2 * weekday.expected_trips(stations), rel=1e-6)
+    assert weekday.expected_trips(doubled, 0) == pytest.approx(2 * weekday.expected_trips(stations, 0), rel=1e-6)
+
+
+def test_weekday_background_demand_covers_every_hour():
+    from app.sim import weekday
+    stations = [
+        {"id": "D1", "zone": "宿舍", "campus": "main", "capacity": 100, "active": True},
+        {"id": "T1", "zone": "教学", "campus": "main", "capacity": 50, "active": True},
+        {"id": "X1", "zone": "办公", "campus": "main", "capacity": 40, "active": True},
+    ]
+    with_bg = weekday.od_demands(stations, background_per_hour=30)
+    per_minute = [0.0] * weekday.DURATION_MIN
+    for od in with_bg:
+        for p in od["periods"]:
+            for m in range(p["start_min"], p["end_min"]):
+                per_minute[m] += p["multiplier"]
+    hours = [sum(per_minute[h:h + 60]) for h in range(0, weekday.DURATION_MIN - 59, 60)]
+    assert min(hours) >= 15 - 1e-6                     # 上课时段减半，仍每小时至少 15 次
+    assert any(o["origin_id"] == "X1" for o in with_bg)   # 零散出行包括办公楼
+    extra = weekday.expected_trips(stations, 30) - weekday.expected_trips(stations, 0)
+    assert 30 * 15.5 * 0.5 < extra < 30 * 15.5            # 全天 15.5 小时，部分时段减半

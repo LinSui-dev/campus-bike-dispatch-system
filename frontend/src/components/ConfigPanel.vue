@@ -13,6 +13,7 @@ function visible(f: Field) {
   if (f.path === 'dispatch.alns_iterations') return method === 'alns'
   if (f.path === 'dispatch.bd_tolerance') return getPath(sim.config, 'dispatch.target_method') === 'birth-death'
   if (f.path === 'dispatch.check_interval_min') return getPath(sim.config, 'dispatch.auto') === true
+  if (f.path === 'demand.background_per_hour') return getPath(sim.config, 'scenario_id') === 'weekday'
   if (f.path === 'events.exam_week') return getPath(sim.config, 'scenario_id') === 'campus-class-day'
   return true
 }

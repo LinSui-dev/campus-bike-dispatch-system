@@ -9,6 +9,9 @@
 3. 每条流有一端是“锚点”（与教学楼相关的一端）：锚点侧每个站按车位数分得人数，
    另一侧按车位数 × 校区亲和度分配（同校区 1，跨校区 0.05）。某站只能跨校区去时，人数也只按 5% 计。
 4. 时段内用三角形到达曲线（上课前约 10 分钟最高），离散成 5 分钟一段的需求率。
+5. 除了上下课和饭点的潮汐，全天还有零散出行（去图书馆、取快递、办事、运动……）：
+   每小时 B 次（默认 60），任意两站之间按“属性活跃度 × 车位数”双向分配，同样有校区亲和度，
+   上课时段（学生在教室）减半。保证任何时段都有人在骑车。
 """
 from __future__ import annotations
 
@@ -23,6 +26,11 @@ CROSS_CAMPUS = 0.05                  # 跨校区出行的相对意愿
 DORM, TEACH, STUDY, CANTEEN, SPORTS = "dorm", "teach", "study", "canteen", "sports"
 ROLE_OF_ZONE = {"宿舍": DORM, "教学": TEACH, "图书馆": STUDY, "食堂": CANTEEN, "体育": SPORTS}
 ZONES = ("宿舍", "教学", "图书馆", "食堂", "体育", "活动", "办公")
+DEFAULT_BACKGROUND_PER_HOUR = 60
+# 零散出行中各类站点的相对活跃度（再乘车位数）
+BACKGROUND_ACTIVITY = {"宿舍": 1.0, "教学": 0.8, "图书馆": 1.0, "食堂": 0.6, "体育": 0.6, "活动": 0.6, "办公": 0.5}
+# 上课时段（分钟，相对 07:00）：零散出行减半
+IN_CLASS = [(60, 170), (190, 300), (420, 530), (550, 660), (720, 830)]
 
 # (开始, 结束, 起点类, 终点类, 系数 × C, 峰值位置, 锚点端)
 FLOWS = [
@@ -110,7 +118,27 @@ def _pairs(anchors: list[dict], others: list[dict], total: float, anchor_is_orig
                 yield ((a["id"], o["id"]) if anchor_is_origin else (o["id"], a["id"])), share * w / norm
 
 
-def od_demands(stations: list[dict]) -> list[dict]:
+def _background(stations: list[dict], per_hour: float, rates) -> None:
+    """全天零散出行：总量每小时 per_hour 次，按 活跃度×车位 × 活跃度×车位 × 校区亲和度 分给各起终点。"""
+    active = [s for s in stations if s.get("active", True) and s.get("zone") in BACKGROUND_ACTIVITY]
+    weights = {}
+    for o in active:
+        for d in active:
+            if o["id"] == d["id"]:
+                continue
+            w = (BACKGROUND_ACTIVITY[o["zone"]] * int(o["capacity"]) * BACKGROUND_ACTIVITY[d["zone"]] * int(d["capacity"])
+                 * (1.0 if o["campus"] == d["campus"] else CROSS_CAMPUS))
+            weights[o["id"], d["id"]] = w
+    total = sum(weights.values())
+    if per_hour <= 0 or total <= 0:
+        return
+    for minute in range(DURATION_MIN):
+        level = 0.5 if any(a <= minute < b for a, b in IN_CLASS) else 1.0
+        for pair, w in weights.items():
+            rates[pair][minute] += per_hour / 60 * level * w / total
+
+
+def od_demands(stations: list[dict], background_per_hour: float = DEFAULT_BACKGROUND_PER_HOUR) -> list[dict]:
     """生成引擎使用的 od_demands：每个起终点一条，periods 覆盖整天（无需求时段倍率为 0）。"""
     g = groups(stations)
     c = class_size(stations)
@@ -124,6 +152,7 @@ def od_demands(stations: list[dict]) -> list[dict]:
             for s0, s1, part in _profile(a, b, peak):
                 for minute in range(s0, s1):
                     rates[pair][minute] += trips * part / (s1 - s0)
+    _background(stations, background_per_hour, rates)
     out = []
     for (o, d), per_minute in sorted(rates.items()):
         periods, minute = [], 0
@@ -145,10 +174,10 @@ def stub() -> dict:
             "description": "按课表与三餐、由站点属性生成的潮汐需求", "od_demands": []}
 
 
-def scenario(stations: list[dict]) -> dict:
-    return stub() | {"od_demands": od_demands(stations)}
+def scenario(stations: list[dict], background_per_hour: float = DEFAULT_BACKGROUND_PER_HOUR) -> dict:
+    return stub() | {"od_demands": od_demands(stations, background_per_hour)}
 
 
-def expected_trips(stations: list[dict]) -> float:
+def expected_trips(stations: list[dict], background_per_hour: float = DEFAULT_BACKGROUND_PER_HOUR) -> float:
     return sum(p["multiplier"] * (p["end_min"] - p["start_min"])
-               for od in od_demands(stations) for p in od["periods"])
+               for od in od_demands(stations, background_per_hour) for p in od["periods"])
