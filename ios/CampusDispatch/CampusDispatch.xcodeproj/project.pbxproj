@@ -11,6 +11,7 @@
 		26B92EEF12E30B429770AFCA /* CampusMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6E332725AC9C75B42573464 /* CampusMap.swift */; };
 		30320B2F30ED70308F06F729 /* TaskViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64EB1B313BD268B22605261 /* TaskViews.swift */; };
 		C9ADB09AFE911BA266985D9D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4D83737EC7D6AD17939236 /* ContentView.swift */; };
+		CC3226290FB6F69F19B27929 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB9F33A0286F6E189F505DAA /* Assets.xcassets */; };
 		E94DE2874E82421C02EBED10 /* CampusDispatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E94D324B07AFBC087CE7A0 /* CampusDispatchApp.swift */; };
 		EC1892BC2F0200F2460779C7 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A3B8253B20C6C7583146113 /* Models.swift */; };
 		F7DF43144576F5CC2D98F873 /* DriverStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D55CB3E19EE3F503FBBEE5 /* DriverStore.swift */; };
@@ -24,6 +25,7 @@
 		B4E94D324B07AFBC087CE7A0 /* CampusDispatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusDispatchApp.swift; sourceTree = "<group>"; };
 		B64EB1B313BD268B22605261 /* TaskViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskViews.swift; sourceTree = "<group>"; };
 		B6E332725AC9C75B42573464 /* CampusMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusMap.swift; sourceTree = "<group>"; };
+		BB9F33A0286F6E189F505DAA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D877766172B04D96C11972A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DFF0B71C5406077D03E62391 /* CampusDispatch.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CampusDispatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -33,6 +35,7 @@
 			isa = PBXGroup;
 			children = (
 				4206D77C923524297B60EA3F /* APIClient.swift */,
+				BB9F33A0286F6E189F505DAA /* Assets.xcassets */,
 				B4E94D324B07AFBC087CE7A0 /* CampusDispatchApp.swift */,
 				B6E332725AC9C75B42573464 /* CampusMap.swift */,
 				5C4D83737EC7D6AD17939236 /* ContentView.swift */,
@@ -68,6 +71,7 @@
 			buildConfigurationList = F22DA84E019D92A12DF73E43 /* Build configuration list for PBXNativeTarget "CampusDispatch" */;
 			buildPhases = (
 				05C45D9CC7F9422C0558621B /* Sources */,
+				D836A7C28F96C0A20DB06B22 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -114,6 +118,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		D836A7C28F96C0A20DB06B22 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC3226290FB6F69F19B27929 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		05C45D9CC7F9422C0558621B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -135,7 +150,7 @@
 		0501C20CB86B3771E47715D0 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/Info.plist;
@@ -152,7 +167,7 @@
 		ECB0433FA16715ADDBCF3FDB /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/Info.plist;

@@ -14,7 +14,7 @@ struct ContentView: View {
                         TaskCard(view: view, run: run)
                         if let setup = store.setup {
                             CampusMap(setup: setup, view: view)
-                                .frame(height: 260)
+                                .frame(height: 300)
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
                         if let route = view.route { StopList(route: route, startMinute: run.startMinute) }

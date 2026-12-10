@@ -17,5 +17,8 @@
 
 - `Sources/DriverStore.swift`：轮询、与上次状态比较生成提醒、触感反馈
 - `Sources/TaskViews.swift`：当前任务卡、路线停靠列表
-- `Sources/CampusMap.swift`：校园小地图（道路、封路、站点库存、本车路线，自动缩放到路线附近）
+- `Sources/CampusMap.swift`：校园地图。底图与网页端相同（`data/campus/campus-map-labels.svg` 渲染成 4500×3163 的
+  `Assets.xcassets/CampusMap`，与站点坐标一一对应），上面叠加封路、站点库存、本车行驶路段与停靠站。
+  卡片里自动对准本车路线；点开为全屏地图，可双指缩放、拖动，「跟随本车 / 查看全图」切换。
+  底图更新后重新渲染：`"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --force-device-scale-factor=1 --window-size=4500,3163 --screenshot=campus.png <内嵌该 svg 的 html>`
 - `Sources/ContentView.swift`：主界面、车队概况、设置
