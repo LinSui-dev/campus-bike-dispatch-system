@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import asyncio
 import time
 import uuid
@@ -26,6 +27,7 @@ class SimRuns:
     def __init__(self):
         self.configs: dict[str, dict] = {}
         self.logs: dict[str, list] = {}
+        self.risks: dict[str, list] = {}
 
 
 def register(application, profile: str) -> None:
@@ -157,10 +159,13 @@ def register(application, profile: str) -> None:
                     f.states.pop(old, None)
                     runs.configs.pop(old, None)
                     runs.logs.pop(old, None)
+                    runs.risks.pop(old, None)
             snapshot, options = sim_config.build(m, profile, cfg)
             planner = sim_config.build_planner(sim_config.planner_spec(cfg), log)
-            raw = f.start(uuid.uuid4().hex, snapshot, options=options, planner=planner)
-        runs.configs[raw["run_id"]], runs.logs[raw["run_id"]] = cfg, log
+            risks: list = []
+            raw = f.start(uuid.uuid4().hex, snapshot, options=options, planner=planner,
+                          observer=insight.risk_observer(risks))
+        runs.configs[raw["run_id"]], runs.logs[raw["run_id"]], runs.risks[raw["run_id"]] = cfg, log, risks
         return insight.public_state(raw, cfg=cfg)
 
     @application.get(PREFIX + "/runs/{run_id}")
@@ -242,6 +247,25 @@ def register(application, profile: str) -> None:
                 raise DomainError("NOT_FOUND", "运行不存在", status=404)
             samples = list(f.states[run_id])
         return insight.series(samples)
+
+    @application.get(PREFIX + "/runs/{run_id}/heat")
+    def heat(run_id: str, request: Request, since: int = 0, risk_since: int = 0):
+        engine = engine_of(request, run_id)
+        with flow(request).lock:
+            return insight.heat(engine, list(runs.risks.get(run_id, [])), max(0, since), max(0, risk_since))
+
+    @application.get(PREFIX + "/runs/{run_id}/frame")
+    def frame(run_id: str, request: Request, t: int = 0):
+        """时间轴回放：返回不晚于 t 的那一步的地图状态（库存、调度车位置、路线）。"""
+        f = flow(request)
+        with f.lock:
+            if run_id not in f.states:
+                raise DomainError("NOT_FOUND", "运行不存在", status=404)
+            samples = f.states[run_id]
+            times = [s["sim_time_sec"] for s in samples]
+            i = max(0, bisect.bisect_right(times, t) - 1)
+            raw = samples[i]
+        return insight.public_state(raw, cfg=runs.configs.get(run_id))
 
     @application.post(PREFIX + "/compare", status_code=202)
     def compare_start(request: Request, value: dict = Body(...)):

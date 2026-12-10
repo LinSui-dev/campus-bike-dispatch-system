@@ -5,12 +5,19 @@ import DecisionLog from '../components/DecisionLog.vue'
 import RunBar from '../components/RunBar.vue'
 import SimMap from '../components/SimMap.vue'
 import StationInsight from '../components/StationInsight.vue'
+import Timeline from '../components/Timeline.vue'
 import TrendPanel from '../components/TrendPanel.vue'
+import { clock } from '../sim/format'
+import { heatAt } from '../sim/heat'
 import { select, sim } from '../sim/store'
 
 const tab = ref<'station' | 'decisions' | 'trend'>('decisions')
 const locked = computed(() => !!sim.run && ['running', 'paused'].includes(sim.run.status))
-const stations = computed(() => sim.run?.stations ?? sim.setup?.stations ?? [])
+/** 地图显示的状态：回看时用那一刻的快照，否则用实时状态 */
+const view = computed(() => (sim.replay != null && sim.frame) ? sim.frame : sim.run)
+const stations = computed(() => view.value?.stations ?? sim.setup?.stations ?? [])
+const heat = computed(() => sim.run
+  ? heatAt(sim.heat, sim.heatMode, sim.replay ?? sim.run.sim_time_sec, sim.heatWindow) : null)
 watch(() => sim.selected, id => { if (id) tab.value = 'station' })
 </script>
 
@@ -26,8 +33,13 @@ watch(() => sim.selected, id => { if (id) tab.value = 'station' })
       </div>
       <SimMap :width="sim.setup.map.width" :height="sim.setup.map.height" :image-url="sim.setup.map.image_url"
         :profile="sim.setup.map.profile" :roads="sim.setup.roads.edges" :stations="stations"
-        :vehicles="sim.run?.vehicles ?? []" :routes="sim.run?.routes ?? []" :events="sim.run?.events ?? []"
-        :selected="sim.selected" @select="select" />
+        :vehicles="view?.vehicles ?? []" :routes="view?.routes ?? []" :events="view?.events ?? []"
+        :selected="sim.selected" :heat="heat" :heat-mode="sim.heatMode" @select="select">
+        <div v-if="sim.run && sim.replay != null" class="replay-badge">
+          回看 {{ clock(sim.run.start_minute, sim.frame?.sim_time_sec ?? sim.replay) }}<small>（实时 {{ clock(sim.run.start_minute, sim.run.sim_time_sec) }}）</small>
+        </div>
+      </SimMap>
+      <Timeline v-if="sim.run" />
     </section>
     <aside class="side">
       <nav class="tabs">

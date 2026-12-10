@@ -72,6 +72,19 @@ def test_full_day_run_with_insight_decisions_and_series(client):
     series = client.get(f"/api/sim/runs/{run_id}/series").json()
     assert len(series["time_sec"]) == len(series["stocks"]["M04"]) > 100
 
+    heat = client.get(f"/api/sim/runs/{run_id}/heat").json()
+    assert len(heat["time_sec"]) == len(heat["counts"]) == heat["next"] > 100
+    last = heat["counts"][-1]
+    assert len(last) == len(heat["station_ids"]) and sum(c[0] for c in last) > 50   # 累计借车请求
+    assert all(c[1] <= c[0] for c in last)
+    assert heat["risks"] and heat["risks"][1]["time_sec"] - heat["risks"][0]["time_sec"] == 300
+    assert set(heat["risks"][0]["stations"]) <= set(heat["station_ids"])
+    more = client.get(f"/api/sim/runs/{run_id}/heat", params={"since": heat["next"], "risk_since": heat["risk_next"]}).json()
+    assert more["since"] == heat["next"] and len(more["risks"]) == more["risk_next"] - heat["risk_next"]
+    t_mid = heat["time_sec"][len(heat["time_sec"]) // 2]
+    frame = client.get(f"/api/sim/runs/{run_id}/frame", params={"t": t_mid + 30}).json()
+    assert frame["sim_time_sec"] == t_mid and frame["stations"]
+
     paused = client.post(f"/api/sim/runs/{run_id}/control", json={"action": "pause"}).json()
     stepped = client.post(f"/api/sim/runs/{run_id}/step", json={"steps": 5}).json()
     assert stepped["status"] == "paused" and stepped["sim_time_sec"] == paused["sim_time_sec"] + 300

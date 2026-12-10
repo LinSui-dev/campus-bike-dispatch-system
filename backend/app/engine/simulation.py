@@ -139,9 +139,11 @@ class Engine:
                 continue
             del self.rides[ride["id"]]
             if not ride["first_attempted"]:
+                ok = self.available(ride["destination_id"]) > 0
                 self.metrics["first_return_attempts"] += 1
-                self.metrics["first_return_success"] += int(self.available(ride["destination_id"]) > 0)
+                self.metrics["first_return_success"] += int(ok)
                 ride["first_attempted"] = True
+                self._first_return(ride["destination_id"], ok)
             self._return(ride, ride["destination_id"])
             self.assert_invariants()
         for ride_id in old_waiting:
@@ -193,6 +195,9 @@ class Engine:
         # Only public current state crosses the port; never expose self.requests.
         return self.dispatcher.estimate(self.snapshot(), deepcopy(self.config["scenario"]),
                                         deepcopy(self.params), self.network)
+
+    def _first_return(self, station_id, ok):
+        """骑行第一次到达目的站（ok=有空位）。v1 不需要逐站统计。"""
 
     def _deviation_due(self):
         """是否在本步重新计算 target_deviation（需要一次完整预测）；v1 每步都算。"""

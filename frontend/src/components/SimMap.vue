@@ -2,7 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import type { LayerGroup, Map as LeafletMap, Marker } from 'leaflet'
-import { colorOf, stockColor, vehicleStatus, ZONE_COLORS, zoneColor } from '../sim/format'
+import { colorOf, num, stockColor, vehicleStatus, ZONE_COLORS, zoneColor } from '../sim/format'
+import { HeatLayer, PALETTES } from '../sim/heatLayer'
+import type { HeatMode, HeatValues } from '../sim/heat'
 import type { ActiveRoute, Point, Road, SimEvent, Station, Vehicle } from '../sim/types'
 
 const props = defineProps<{
@@ -11,6 +13,8 @@ const props = defineProps<{
   selected: string | null
   /** 站点设置模式：按属性着色、显示车位数，未启用站点半透明；placing 时点地图新建站点 */
   editing?: boolean; placing?: boolean
+  /** 热力图：每站两个通道的数值与参考最大值 */
+  heat?: HeatValues | null; heatMode?: HeatMode
 }>()
 const emit = defineEmits<{ select: [id: string | null]; place: [point: Point] }>()
 
@@ -24,6 +28,10 @@ let roadLayer: LayerGroup, routeLayer: LayerGroup, stationLayer: LayerGroup, veh
 const stationMarkers = new Map<string, Marker>()
 const vehicleMarkers = new Map<string, Marker>()
 let observer: ResizeObserver
+let heatLayer: HeatLayer
+const HEAT_LABEL: Record<string, [string, string]> = {
+  demand: ['借还次数', ''], unmet: ['借不到', '还不进'], risk: ['预计缺车', '预计溢出'],
+}
 
 const ll = ([x, y]: Point) => L.latLng(props.height - y, x)
 const bounds = () => L.latLngBounds([0, 0], [props.height, props.width])
@@ -59,9 +67,12 @@ function drawStations() {
   for (const [id, m] of stationMarkers) if (!ids.has(id)) { stationLayer.removeLayer(m); stationMarkers.delete(id) }
   for (const s of props.stations) {
     const stock = s.stock ?? s.initial_stock ?? 0
+    const h = props.heat?.values[s.id]
+    const [la, lb] = HEAT_LABEL[props.heatMode ?? ''] ?? ['', '']
+    const heatTip = h && la ? `<br>${la} ${num(h[0], 1)}${lb ? `　${lb} ${num(h[1], 1)}` : ''}` : ''
     const tip = props.editing
       ? `${s.name}　${s.zone ?? ''} · ${s.capacity} 车位 · 早 7 点 ${s.initial_stock} 辆${s.active === false ? ' · 未启用' : ''}`
-      : `${s.name}　${stock} / ${s.capacity} 辆`
+      : `${s.name}　${stock} / ${s.capacity} 辆${heatTip}`
     let m = stationMarkers.get(s.id)
     if (!m) {
       m = L.marker(ll([s.x, s.y]), { icon: stationIcon(s), keyboard: false }).bindTooltip(tip, { direction: 'top', offset: [0, -14] })
@@ -143,6 +154,17 @@ function drawVehicles() {
   }
 }
 
+function drawHeat() {
+  const heat = props.heat
+  if (!heat) { heatLayer.setData([]); return }
+  const scale = (v: number) => Math.min(1, Math.pow(Math.max(0, v) / heat.ref, 0.6))
+  const at = props.stations.filter(s => s.active !== false && heat.values[s.id])
+  const channel = (k: 0 | 1) => at.map(s => ({ ...ll([s.x, s.y]), w: scale(heat.values[s.id][k]) }))
+  heatLayer.setData(heat.twoTone
+    ? [{ points: channel(1), palette: 'cool' }, { points: channel(0), palette: 'warm' }]
+    : [{ points: channel(0), palette: 'warm' }])
+}
+
 function drawEvents() {
   eventLayer.clearLayers()
   const byId = stationById.value
@@ -168,6 +190,7 @@ onMounted(() => {
   const base = props.profile === 'campus' ? asset('campus-map.svg') : props.imageUrl
   L.imageOverlay(base, bounds(), { className: 'map-base' }).addTo(map)
   if (props.profile === 'campus') L.imageOverlay(asset('campus-map-labels.svg'), bounds(), { opacity: 0.85 }).addTo(map)
+  heatLayer = new HeatLayer(props.width * 0.1).addTo(map)
   roadLayer = L.layerGroup().addTo(map)
   eventLayer = L.layerGroup().addTo(map)
   routeLayer = L.layerGroup().addTo(map)
@@ -182,7 +205,7 @@ onMounted(() => {
   el.value!.addEventListener('mousedown', () => { touched = true })
   el.value!.addEventListener('wheel', () => { touched = true }, { passive: true })
   map.setView(bounds().getCenter(), -3)
-  drawRoads(); drawEvents(); drawRoutes(); drawStations(); drawVehicles()
+  drawRoads(); drawEvents(); drawRoutes(); drawStations(); drawVehicles(); drawHeat()
   observer = new ResizeObserver(() => {
     if (!el.value?.clientWidth || !el.value.clientHeight) return
     map.invalidateSize({ animate: false })
@@ -193,7 +216,8 @@ onMounted(() => {
 watch([showRoads, closed], () => map && drawRoads())
 watch(() => props.events, () => map && drawEvents())
 watch(() => [props.routes, props.vehicles, showRoutes.value], () => { if (map) { drawRoutes(); drawVehicles() } })
-watch(() => [props.stations, props.selected, props.editing], () => map && drawStations())
+watch(() => [props.stations, props.selected, props.editing, props.heat], () => map && drawStations())
+watch(() => [props.heat, props.stations], () => map && drawHeat())
 watch(() => props.placing, on => el.value?.classList.toggle('placing', !!on))
 onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
 </script>
@@ -201,6 +225,7 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
 <template>
   <div class="map-box">
     <div ref="el" class="map" />
+    <slot />
     <div class="map-tools">
       <label v-if="!editing"><input v-model="showRoutes" type="checkbox" />调度路线</label>
       <label><input v-model="showRoads" type="checkbox" />道路</label>
@@ -209,6 +234,17 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
     <div v-if="editing" class="map-legend">
       <span v-for="(c, z) in ZONE_COLORS" :key="z"><i :style="{ background: c }" />{{ z }}</span>
       <span><i style="background:#bbb;opacity:.5" />未启用</span><span>数字 = 车位数</span>
+    </div>
+    <div v-else-if="heat" class="map-legend heat-legend">
+      <template v-if="heat.twoTone">
+        <span><i class="ramp" :style="{ background: `linear-gradient(90deg, ${PALETTES.warm.join(',')})` }" />
+          {{ heatMode === 'risk' ? '预计借不到车' : '借不到车' }}</span>
+        <span><i class="ramp" :style="{ background: `linear-gradient(90deg, ${PALETTES.cool.join(',')})` }" />
+          {{ heatMode === 'risk' ? '预计停满溢出' : '满站还不进' }}</span>
+      </template>
+      <span v-else><i class="ramp" :style="{ background: `linear-gradient(90deg, ${PALETTES.warm.join(',')})` }" />借车 + 还车次数</span>
+      <span>最深色 ≈ {{ num(heat.ref, 0) }} {{ heatMode === 'risk' ? '辆' : '次' }}</span>
+      <span>圆圈数字 = 当前库存</span>
     </div>
     <div v-else class="map-legend">
       <span><i style="background:#c0392b" />缺车</span><span><i style="background:#e67e22" />偏少</span>

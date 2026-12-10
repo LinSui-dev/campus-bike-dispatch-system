@@ -13,7 +13,8 @@ from app.services.validation import params_rules, scenario_rules
 
 
 class CampusFlowEngine(Engine):
-    def __init__(self, run_id, snapshot, query, dispatcher, *, options=None, planner=None):
+    def __init__(self, run_id, snapshot, query, dispatcher, *, options=None, planner=None, observer=None,
+                 observe_interval_sec=300):
         options=deepcopy(options or {})
         allowed={'events','vehicles','load_sec_per_bike','unload_sec_per_bike',
                  'auto_dispatch','check_interval_sec','deviation_interval_sec'}
@@ -21,6 +22,9 @@ class CampusFlowEngine(Engine):
             raise DomainError('INVALID_V2_OPTIONS','未知v2内部配置字段')
         self.options=options
         self.planner=planner
+        # 只读观察者：每个检查时刻拿到与规划器相同的输入（用于记录预测风险），不影响仿真
+        self.observer=observer
+        self.observe_interval=observe_interval_sec
         self.auto_enabled=options.get('auto_dispatch',False)
         self.check_interval=options.get('check_interval_sec',900)
         params_rules(snapshot['params'])
@@ -50,6 +54,10 @@ class CampusFlowEngine(Engine):
         actual=self.timeline.scenario(self.config['scenario'],self.duration)
         self.requests=generate_requests(actual,self.params,self.config['seed'])
         self.station_metrics={s:{'borrow_failed':0,'unreachable_requests':0,'shortage_sec':0} for s in self.stations}
+        # 热力图用的逐站累计：[借车请求, 借车失败, 到站还车, 满站还不进]；heat_log 每步记一次
+        self.heat={s:[0,0,0,0] for s in self.stations}
+        self.heat_ids=sorted(self.stations)
+        self.heat_log=[]
         self._full_station_sec=0
         self.auto_checks=[]
         self.v2_receipts={}
@@ -118,7 +126,26 @@ class CampusFlowEngine(Engine):
             if self.available(station_id)==0:
                 self._full_station_sec+=elapsed
 
+    def _first_return(self,station_id,ok):
+        self.heat[station_id][2]+=1
+        self.heat[station_id][3]+=int(not ok)
+
+    def sample(self):
+        super().sample()
+        if not hasattr(self,'heat'):
+            return
+        row=(self.now,[list(self.heat[s]) for s in self.heat_ids])
+        if self.heat_log and self.heat_log[-1][0]==self.now:
+            self.heat_log[-1]=row
+        else:
+            self.heat_log.append(row)
+
     def _boundary_close(self):
+        if self.observer is not None and self.now%self.observe_interval==0:
+            try:
+                self.observer(self.planner_input())
+            except Exception:        # 观察者只用于展示，出错不能影响仿真
+                pass
         if self.auto_enabled and self.now%self.check_interval==0:
             request_id=f'auto-{self.now:012d}'
             try:
@@ -130,7 +157,9 @@ class CampusFlowEngine(Engine):
 
     def _borrow_request(self,req):
         source=self.stations[req['origin_id']]
+        self.heat[source['id']][0]+=1
         if source['stock']==0:
+            self.heat[source['id']][1]+=1
             self.station_metrics[source['id']]['borrow_failed']+=1
             return super()._borrow_request(req)
         try:
@@ -140,6 +169,7 @@ class CampusFlowEngine(Engine):
                 raise
             # Base counts the request before querying the route, without yet removing a bike.
             self.metrics['borrow_failed']+=1
+            self.heat[source['id']][1]+=1
             self.station_metrics[source['id']]['borrow_failed']+=1
             self.station_metrics[source['id']]['unreachable_requests']+=1
 

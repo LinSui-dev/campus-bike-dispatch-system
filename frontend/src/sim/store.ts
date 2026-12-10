@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { api, ApiError, stream } from './api'
-import type { Config, Decision, Insight, RunState, Series, Setup } from './types'
+import type { HeatMode } from './heat'
+import type { Config, Decision, HeatData, Insight, RunState, Series, Setup } from './types'
 
 type Store = {
   setup: Setup | null
@@ -12,11 +13,21 @@ type Store = {
   insight: Insight | null
   decisions: Decision[]
   series: Series | null
+  /** 热力图：逐步累计计数与预测风险（增量拉取） */
+  heat: HeatData | null
+  heatMode: HeatMode
+  heatWindow: number
+  /** 时间轴回放：null 为实时；否则为回看的仿真时刻，frame 为该时刻的地图状态 */
+  replay: number | null
+  frame: RunState | null
+  playing: boolean
+  playSpeed: number
 }
 
 export const sim = reactive<Store>({
   setup: null, config: {}, run: null, error: '', busy: false,
   selected: null, insight: null, decisions: [], series: null,
+  heat: null, heatMode: 'off', heatWindow: 900, replay: null, frame: null, playing: false, playSpeed: 600,
 })
 
 let closeStream: (() => void) | null = null
@@ -54,12 +65,16 @@ export async function load() {
   })
 }
 
+function clearRunViews() {
+  sim.decisions = []; sim.series = null; sim.insight = null
+  sim.heat = null; heatNext = 0; riskNext = 0
+  live()
+}
+
 function attach(state: RunState) {
   sim.run = state
   sim.config = clone(state.config)
-  sim.decisions = []
-  sim.series = null
-  sim.insight = null
+  clearRunViews()
   lastDecisionCount = -1
   closeStream?.()
   closeStream = stream(state.run_id, onState, () => { closeStream = null })
@@ -86,6 +101,7 @@ async function refresh(force: boolean) {
     if (force || settled || now - seriesAt > 1500) {
       seriesAt = now
       sim.series = await api.series(run.run_id)
+      await pullHeat(run.run_id)
     }
     if (sim.selected && (force || settled || now - insightAt > 1000)) {
       insightAt = now
@@ -106,7 +122,8 @@ export async function control(action: 'pause' | 'resume' | 'stop' | 'reset' | 's
     if ('run_id' in result) { sim.run = result; void refresh(true) }
     else {
       closeStream?.(); closeStream = null
-      sim.run = null; sim.decisions = []; sim.series = null; sim.insight = null
+      sim.run = null
+      clearRunViews()
     }
   })
 }
@@ -121,6 +138,85 @@ export async function dispatchNow() {
   const run = sim.run
   if (!run) return
   await guard(async () => { sim.run = await api.dispatchNow(run.run_id); await refresh(true) })
+}
+
+let heatNext = 0
+let riskNext = 0
+/** 增量拉取热力数据并追加。 */
+async function pullHeat(runId: string) {
+  const chunk = await api.heat(runId, heatNext, riskNext)
+  if (sim.run?.run_id !== runId || chunk.since !== heatNext) return
+  const heat = sim.heat ?? { station_ids: chunk.station_ids, time_sec: [], counts: [], risks: [] }
+  // 新数组替换，便于依赖它的计算属性更新
+  sim.heat = {
+    station_ids: chunk.station_ids,
+    time_sec: heat.time_sec.concat(chunk.time_sec),
+    counts: heat.counts.concat(chunk.counts),
+    risks: heat.risks.concat(chunk.risks),
+  }
+  heatNext = chunk.next
+  riskNext = chunk.risk_next
+}
+
+// ---- 时间轴回放 ----
+let frameBusy = false
+let frameWanted: number | null = null
+let playTimer = 0
+
+/** 跳到某个仿真时刻回看（地图显示那一刻的库存、调度车与路线）。 */
+export function seek(t: number) {
+  const run = sim.run
+  if (!run) return
+  const end = run.sim_time_sec
+  t = Math.max(0, Math.min(end, t))
+  if (t >= end && !sim.playing) { live(); return }
+  sim.replay = t
+  frameWanted = t
+  void loadFrame(run.run_id)
+}
+
+async function loadFrame(runId: string) {
+  if (frameBusy) return
+  frameBusy = true
+  try {
+    while (frameWanted != null) {
+      const t = frameWanted
+      frameWanted = null
+      const frame = await api.frame(runId, t)
+      if (sim.run?.run_id !== runId || sim.replay == null) return
+      sim.frame = frame
+    }
+  } catch { /* 运行被重置 */ } finally { frameBusy = false }
+}
+
+/** 回到实时画面。 */
+export function live() {
+  stopPlay()
+  sim.replay = null
+  sim.frame = null
+}
+
+export function play() {
+  const run = sim.run
+  if (!run) return
+  if (sim.replay == null || sim.replay >= run.sim_time_sec) seek(0)
+  sim.playing = true
+  clearInterval(playTimer)
+  let last = performance.now()
+  playTimer = window.setInterval(() => {
+    const now = performance.now()
+    const dt = (now - last) / 1000
+    last = now
+    if (!sim.run || sim.replay == null) { stopPlay(); return }
+    const next = sim.replay + dt * sim.playSpeed
+    if (next >= sim.run.sim_time_sec) { stopPlay(); seek(sim.run.sim_time_sec); return }
+    seek(next)
+  }, 120)
+}
+
+export function stopPlay() {
+  clearInterval(playTimer)
+  sim.playing = false
 }
 
 export async function select(stationId: string | null) {

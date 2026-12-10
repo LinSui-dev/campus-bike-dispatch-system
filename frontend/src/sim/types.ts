@@ -99,3 +99,9 @@ export type CompareJob = {
     metrics: Record<string, { label: string; unit: string; higher_better: boolean }>
   }
 }
+
+export type RiskRecord = { time_sec: number; horizon_sec: number; stations: Record<string, {
+  shortage: number; overflow: number; first_shortage_sec: number | null; first_full_sec: number | null }> }
+/** 逐步累计的逐站计数：[借车请求, 借车失败, 到站还车, 满站还不进]。 */
+export type HeatData = { station_ids: string[]; time_sec: number[]; counts: number[][][]; risks: RiskRecord[] }
+export type HeatChunk = HeatData & { since: number; next: number; risk_since: number; risk_next: number }

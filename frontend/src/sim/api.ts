@@ -1,4 +1,4 @@
-import type { CompareJob, Config, Decision, Insight, RunState, Series, Setup, StationsView } from './types'
+import type { CompareJob, Config, Decision, HeatChunk, Insight, RunState, Series, Setup, StationsView } from './types'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details?: unknown) { super(message) }
@@ -33,6 +33,9 @@ export const api = {
   station: (id: string, station: string) => request<Insight>('GET', run(id) + '/stations/' + encodeURIComponent(station)),
   decisions: (id: string) => request<{ items: Decision[] }>('GET', run(id) + '/decisions'),
   series: (id: string) => request<Series>('GET', run(id) + '/series'),
+  heat: (id: string, since: number, riskSince: number) =>
+    request<HeatChunk>('GET', run(id) + `/heat?since=${since}&risk_since=${riskSince}`),
+  frame: (id: string, t: number) => request<RunState>('GET', run(id) + '/frame?t=' + Math.floor(t)),
   compare: (body: { base: Config; variants: { label: string; patch: Config }[]; seeds: number[] }) =>
     request<CompareJob>('POST', '/api/sim/compare', body),
   compareJob: (id: string) => request<CompareJob>('GET', '/api/sim/compare/' + encodeURIComponent(id)),

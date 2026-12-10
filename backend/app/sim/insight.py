@@ -119,3 +119,27 @@ def decision_log(log: list[dict], auto_checks: list[dict]) -> list[dict[str, Any
         check = results.get(entry["now_sec"], {})
         out.append(entry | {"accepted": "error" not in check, "error": (check.get("error") or {}).get("message")})
     return out
+
+
+def risk_observer(store: list):
+    """每 5 分钟记录一次规划器视角的预测风险：未来窗口内预计借不到车 / 还不进车的数量。"""
+    def observe(view: dict) -> None:
+        state = view["state"]
+        params = dict(view["params"], unreachable_od="skip")
+        predicted, horizon = forecast(state, view["scenario"], params, view["network"])
+        caps = {s["id"]: int(s["capacity"]) for s in state["stations"]}
+        store.append({"time_sec": int(state["sim_time_sec"]), "horizon_sec": horizon, "stations": {
+            sid: {"shortage": round(max(0.0, fc.borrow - fc.served), 2),
+                  "overflow": round(max(0.0, fc.max_level - caps[sid]), 2),
+                  "first_shortage_sec": fc.first_shortage_sec, "first_full_sec": fc.first_full_sec}
+            for sid, fc in predicted.items()}})
+    return observe
+
+
+def heat(engine, risks: list, since: int = 0, risk_since: int = 0) -> dict:
+    """热力图数据（增量）：从第 since 步起逐步累计的逐站 [借车, 借车失败, 到站还车, 还不进]，
+    以及从第 risk_since 条起的预测风险记录。"""
+    rows = engine.heat_log[since:]
+    return {"station_ids": engine.heat_ids, "since": since, "next": since + len(rows),
+            "time_sec": [t for t, _ in rows], "counts": [c for _, c in rows],
+            "risk_since": risk_since, "risk_next": len(risks), "risks": risks[risk_since:]}
