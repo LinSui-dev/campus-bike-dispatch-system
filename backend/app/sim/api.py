@@ -54,6 +54,7 @@ def register(application, profile: str) -> None:
             stations = [s for s in m.store.all(t.stations) if s["active"]]
         meta = m.store.metadata
         scenarios.sort(key=lambda s: (s["id"] != "campus-class-day", s["start_minute"]))
+        scenarios = sim_config.scenarios_with_weekday(scenarios)
         return {"schema": sim_config.schema(scenarios),
                 "map": {k: meta[k] for k in ("width", "height", "network_version")} | {
                     "image_url": f"/assets/{profile if profile == 'campus' else 'fixtures'}/" + meta["image_file"],

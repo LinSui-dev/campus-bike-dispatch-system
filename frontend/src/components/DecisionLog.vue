@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import EChart from './EChart.vue'
 import { clock, colorOf, num, reasonText } from '../sim/format'
 import { sim, stationName } from '../sim/store'
+import type { PlanStop } from '../sim/types'
 
 const run = computed(() => sim.run)
 const t = (sec: number | null) => (sec == null ? '—' : clock(run.value?.start_minute ?? 0, sec))
@@ -23,7 +24,8 @@ const objectiveRows = computed(() => {
   if (!o) return []
   return [
     ['未补缺口', o.unmet_shortage, '辆'], ['未腾满站', o.unmet_overflow, '辆'],
-    ['预计晚到', o.late_bike_min, '辆·分钟'], ['车辆行驶', o.travel_min, '分钟'], ['目标函数', o.total, ''],
+    ['预计晚到', o.late_bike_min, '辆·分钟'], ['车辆行驶', o.travel_min, '分钟'],
+    ['候车等待', o.wait_min ?? 0, '分钟'], ['目标函数', o.total, ''],
   ] as [string, number, string][]
 })
 const alnsOption = computed(() => {
@@ -51,6 +53,15 @@ const weights = computed(() => {
   const names: Record<string, string> = { random: '随机移除', worst: '最差移除', related: '相关移除', greedy: '贪心插入', regret2: '后悔值插入' }
   return [...Object.entries(s.destroy_weights), ...Object.entries(s.repair_weights)].map(([k, v]) => [names[k] ?? k, v] as [string, number])
 })
+/** 停靠原因：取车区分“给满站腾位”和“从车多的站取车供给缺车站”。 */
+function why(s: PlanStop) {
+  const st = current.value?.stations.find(x => x.station_id === s.station_id)
+  if (s.reason === 'surplus' && st && st.overflow > 0)
+    return st.first_full_sec != null ? `腾位：预计 ${t(st.first_full_sec)} 满站` : '腾位：预计满站'
+  if (s.reason === 'surplus') return '取车：车多，供给缺车站'
+  if (s.reason === 'deficit' && st?.first_shortage_sec != null) return `补车：预计 ${t(st.first_shortage_sec)} 缺车`
+  return reasonText[s.reason] ?? s.reason
+}
 const unmet = computed(() => (current.value?.unassigned ?? []).filter(u => u.action === 'dropoff'))
 const pressing = computed(() => (current.value?.stations ?? []).filter(s => s.demand > 0 || s.overflow > 0 || s.supply > 0)
   .sort((a, b) => (b.demand + b.overflow) - (a.demand + a.overflow)))
@@ -81,8 +92,8 @@ const pressing = computed(() => (current.value?.stations ?? []).filter(s => s.de
             <tr v-for="(s, i) in r.stops" :key="i" :class="{ late: s.late_sec > 0 }">
               <td>{{ i + 1 }}</td><td>{{ stationName(s.station_id) }}</td>
               <td :class="s.action">{{ s.action === 'pickup' ? '取' : '送' }} {{ s.quantity }}</td>
-              <td>{{ reasonText[s.reason] ?? s.reason }}</td>
-              <td>{{ t(s.eta_sec) }}</td>
+              <td>{{ why(s) }}</td>
+              <td>{{ t(s.eta_sec) }}<small v-if="s.wait_sec" class="wait"><br />候车 {{ Math.round(s.wait_sec / 60) }} 分，{{ t(s.ready_sec ?? s.eta_sec) }} 装</small></td>
               <td>{{ t(s.deadline_sec) }}<small v-if="s.late_sec > 0" class="bad"> 晚 {{ Math.round(s.late_sec / 60) }} 分</small></td>
               <td>{{ s.load_after }}</td>
             </tr>

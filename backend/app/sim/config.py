@@ -16,6 +16,8 @@ from app.dispatch.v2_adapter import make_engine_planner
 from app.engine.errors import DomainError
 from app.services.v2_events import build_day_events
 
+from . import weekday
+
 METHOD_NAMES = {
     "none": "不调度",
     "pair_greedy": "单段配对 · 贪心",
@@ -45,8 +47,8 @@ def _bool(path, label, default, help=""):
 # 分组顺序即面板顺序；scenario_id 的选项在运行时按库中场景填充。
 GROUPS: list[dict[str, Any]] = [
     {"id": "demand", "label": "需求", "fields": [
-        _choice("scenario_id", "场景", "campus-class-day", [],
-                "全天上课日覆盖 07:00–22:30；其余为单个时段片段"),
+        _choice("scenario_id", "场景", weekday.SCENARIO_ID, [],
+                "工作日（按课表）：按上下课和三餐生成潮汐需求，早 7 点车大多在宿舍；其余为原始数据"),
         _num("demand.scale", "需求强度", "×", 1.0, 0.2, 4.0, 0.1, integer=False,
              help="所有起终点的骑行需求率统一乘以该倍数"),
         _bool("events.activity", "体育馆大型活动", True, "活动开始前大量到场、结束后集中散场"),
@@ -63,7 +65,7 @@ GROUPS: list[dict[str, Any]] = [
         _num("fleet.unload_sec_per_bike", "卸车耗时", "秒/辆", 6, 1, 120),
     ]},
     {"id": "dispatch", "label": "调度策略", "fields": [
-        _choice("dispatch.method", "调度算法", "nearest_neighbor", list(METHOD_NAMES.items()),
+        _choice("dispatch.method", "调度算法", "alns", list(METHOD_NAMES.items()),
                 "单段配对：一趟一取一送；多站路线：一趟连续访问多个站"),
         _choice("dispatch.target_method", "目标库存方法", "fluid-v2", list(TARGET_NAMES.items()),
                 "决定每个站“应该有几辆车”"),
@@ -71,8 +73,10 @@ GROUPS: list[dict[str, Any]] = [
         _num("dispatch.check_interval_min", "检查间隔", "分钟", 15, 1, 120),
         _num("dispatch.horizon_min", "预测窗口", "分钟", 30, 5, 180),
         _num("dispatch.safety_stock", "安全库存", "辆", 5, 0, 30),
-        _num("dispatch.max_dispatch", "单次取车上限", "辆", 20, 1, 200,
+        _num("dispatch.max_dispatch", "单次取车上限", "辆", 40, 1, 200,
              help="一次检查内所有调度车合计最多取多少辆"),
+        _num("dispatch.staging_wait_min", "候车装车最长等待", "分钟", 15, 0, 60,
+             help="预计要满的站（如上课前的教学楼），调度车可提前到站等候，等车停进来再装走；0 = 不候车"),
         _num("dispatch.alns_iterations", "ALNS 迭代次数", "次", 100, 10, 2000, 10),
         _num("dispatch.bd_tolerance", "最优区间容差", "次失败", 0.3, 0.01, 5.0, 0.05, integer=False,
              help="生灭过程：不满意度不超过最小值 + 容差的库存都算可接受"),
@@ -111,13 +115,19 @@ def defaults() -> dict:
     return cfg
 
 
+def scenarios_with_weekday(stored: list[dict]) -> list[dict]:
+    """库中场景 + 按课表生成的工作日场景（排在最前）。"""
+    return [weekday.scenario()] + [s for s in stored if s["id"] != weekday.SCENARIO_ID]
+
+
 def schema(scenarios: list[dict]) -> dict:
     groups = deepcopy(GROUPS)
     for group in groups:
         for field in group["fields"]:
             if field["path"] == "scenario_id":
                 field["options"] = [{"value": s["id"], "label": s["name"],
-                                     "start_minute": s["start_minute"], "duration_min": s["duration_min"]}
+                                     "start_minute": s["start_minute"], "duration_min": s["duration_min"],
+                                     "initial_stock": weekday.INITIAL_STOCK if s["id"] == weekday.SCENARIO_ID else None}
                                     for s in scenarios]
     return {"groups": groups, "defaults": defaults()}
 
@@ -167,7 +177,7 @@ def planner_spec(cfg: dict) -> dict:
     return {"method": d["method"], "seed": cfg["seed"],
             "handling_sec_per_bike": (f["load_sec_per_bike"] + f["unload_sec_per_bike"]) / 2,
             "alns_max_iterations": d["alns_iterations"], "target_method": d["target_method"],
-            "bd_tolerance": d["bd_tolerance"]}
+            "bd_tolerance": d["bd_tolerance"], "staging_wait_min": d["staging_wait_min"]}
 
 
 def build_planner(spec: dict, log: list | None = None):
@@ -176,21 +186,30 @@ def build_planner(spec: dict, log: list | None = None):
     return make_engine_planner(spec["method"], seed=spec["seed"],
                                handling_sec_per_bike=spec["handling_sec_per_bike"],
                                alns_max_iterations=spec["alns_max_iterations"],
-                               target_method=spec["target_method"], bd_tolerance=spec["bd_tolerance"], log=log)
+                               target_method=spec["target_method"], bd_tolerance=spec["bd_tolerance"],
+                               staging_max_wait_min=spec.get("staging_wait_min", 0), log=log)
 
 
 def build(manager, profile: str, cfg: dict) -> tuple[dict, dict]:
     """返回 (snapshot, options)。manager 为 v1 RunManager（复用其站点/路网/场景快照与校验）。"""
     store = manager.store
-    scenario = store.scenario(cfg["scenario_id"])
+    generated = cfg["scenario_id"] == weekday.SCENARIO_ID
+    # 工作日场景不入库：借用同为 07:00–22:30 的全天上课日做快照校验，再换成生成的需求与初始库存
+    stored_id = "campus-class-day" if generated else cfg["scenario_id"]
+    scenario = store.scenario(stored_id)
     d, s, f = cfg["dispatch"], cfg["sim"], cfg["fleet"]
-    request = {"scenario_id": cfg["scenario_id"], "seed": cfg["seed"],
+    request = {"scenario_id": stored_id, "seed": cfg["seed"],
                "algorithm": "none" if d["method"] == "none" else "greedy",
                "params": {"duration_min": scenario["duration_min"], "step_sec": s["step_sec"],
                           "ride_speed_kmh": float(s["ride_speed_kmh"]), "dispatch_speed_kmh": float(f["speed_kmh"]),
                           "speed": float(s["speed"]), "horizon_min": d["horizon_min"],
                           "safety_stock": d["safety_stock"], "max_dispatch": d["max_dispatch"]}}
     snapshot, _ = manager.snapshot_config(request)
+    if generated:
+        ids = {st["id"] for st in snapshot["stations"]}
+        snapshot["scenario"] = weekday.scenario(ids)
+        for st in snapshot["stations"]:
+            st["initial_stock"] = min(st["capacity"], weekday.INITIAL_STOCK.get(st["id"], st["initial_stock"]))
     scale = float(cfg["demand"]["scale"])
     for od in snapshot["scenario"]["od_demands"]:
         od["rate_per_min"] = od["rate_per_min"] * scale

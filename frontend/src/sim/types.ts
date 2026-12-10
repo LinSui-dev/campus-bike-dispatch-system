@@ -3,7 +3,7 @@ export type Point = [number, number]
 export type Field = {
   path: string; label: string; type: 'int' | 'float' | 'bool' | 'choice'; default: unknown
   unit?: string; min?: number; max?: number; step?: number; help?: string
-  options?: { value: string | number; label: string; start_minute?: number; duration_min?: number }[]
+  options?: { value: string | number | boolean; label: string; start_minute?: number; duration_min?: number; initial_stock?: Record<string, number> | null }[]
 }
 export type Group = { id: string; label: string; fields: Field[] }
 export type Config = Record<string, any>
@@ -18,7 +18,7 @@ export type Setup = {
   current: { run_id: string | null }
 }
 
-export type VehicleStatus = 'idle' | 'empty_travel' | 'loading' | 'loaded_travel' | 'unloading' | 'blocked' | 'route_waiting'
+export type VehicleStatus = 'idle' | 'empty_travel' | 'loading' | 'loaded_travel' | 'unloading' | 'blocked' | 'route_waiting' | 'staged'
 export type Vehicle = {
   id: string; status: VehicleStatus; cargo: number; capacity: number; station_id: string; position: Point
   route_id: string | null; stop_index: number; blocked_reason: string | null
@@ -26,7 +26,7 @@ export type Vehicle = {
 }
 export type RouteStop = {
   station_id: string; action: 'pickup' | 'dropoff'; quantity: number; actual_quantity: number
-  status: string; estimated_arrival_sec: number | null
+  status: string; estimated_arrival_sec: number | null; not_before_sec: number | null
 }
 export type ActiveRoute = { id: string; vehicle_id: string | null; status: 'active' | 'queued'; stops: RouteStop[] }
 export type SimEvent = {
@@ -58,7 +58,7 @@ export type Insight = {
 
 export type PlanStop = {
   seq: number; station_id: string; action: 'pickup' | 'dropoff'; quantity: number; reason: string
-  eta_sec: number; depart_sec: number; load_after: number; deadline_sec: number | null; late_sec: number
+  eta_sec: number; ready_sec?: number; wait_sec?: number; depart_sec: number; load_after: number; deadline_sec: number | null; late_sec: number
 }
 export type Decision = {
   now_sec: number; method: string; target_method: string

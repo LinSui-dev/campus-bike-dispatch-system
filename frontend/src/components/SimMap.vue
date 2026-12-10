@@ -115,7 +115,7 @@ function drawVehicles() {
     const offset = stacked.get(key) ?? 0
     stacked.set(key, offset + 1)
     const node = document.createElement('div')
-    node.className = 'veh' + (v.status === 'blocked' ? ' blocked' : '')
+    node.className = 'veh' + (v.status === 'blocked' ? ' blocked' : v.status === 'staged' ? ' staged' : '')
     node.style.setProperty('--c', vehicleColor(v.id))
     node.innerHTML = `<span>🚚</span><small>${v.cargo}/${v.capacity}</small>`
     const icon = L.divIcon({ html: node, className: 'veh-wrap', iconSize: [46, 22], iconAnchor: [23 - offset * 26, 34] })

@@ -96,14 +96,21 @@ def plannable_vehicles(fleet: dict[str, Any], now: int, check_interval_sec: int,
     return cursors
 
 
+def _engine_stop(stop: dict[str, Any]) -> dict[str, Any]:
+    out = {"station_id": stop["station_id"], "action": stop["action"], "quantity": stop["quantity"],
+           "estimated_arrival_sec": int(stop["eta_sec"])}
+    if stop.get("wait_sec", 0) > 0:
+        out["not_before_sec"] = int(stop["ready_sec"])   # 候车装车：到站后等到此刻再装
+    return out
+
+
 def to_engine_plans(plan: dict[str, Any], prefix: str) -> list[dict[str, Any]]:
     out = []
     for route in plan["routes"]:
         if not route["stops"] or route["end_load"] != 0 or route["start_load"] != 0:
             continue    # 执行方要求从空车出发并卸清；卸不清的路线整条不提交
         out.append({"id": f"{prefix}-{route['vehicle_id']}", "vehicle_id": route["vehicle_id"],
-                    "stops": [{"station_id": s["station_id"], "action": s["action"], "quantity": s["quantity"],
-                               "estimated_arrival_sec": int(s["eta_sec"])} for s in route["stops"]]})
+                    "stops": [_engine_stop(s) for s in route["stops"]]})
     return out
 
 
@@ -111,7 +118,8 @@ def make_engine_planner(method: str = "nearest_neighbor", *, seed: int = 0,
                         handling_sec_per_bike: float = DEFAULT_HANDLING_SEC,
                         alns_max_iterations: int | None = None, overflow_weight: float | None = None,
                         target_method: str = "fluid-v2", bd_tolerance: float | None = None,
-                        queue_busy: bool = True, log: list | None = None) -> Callable:
+                        queue_busy: bool = True, staging_max_wait_min: float = 0,
+                        log: list | None = None) -> Callable:
     """queue_busy=False 时退回“只规划空闲车”的旧行为，供对照实验使用。"""
     if method not in ROUTE_METHODS:
         raise ValueError(f"未知路线方法: {method}")
@@ -131,6 +139,7 @@ def make_engine_planner(method: str = "nearest_neighbor", *, seed: int = 0,
         params["handling_sec_per_bike"] = handling_sec_per_bike
         params["unreachable_od"] = "skip"     # 修路可能让部分 OD 断开：执行方记失败、不取车
         params["target_method"] = target_method
+        params["staging_max_wait_min"] = staging_max_wait_min
         if bd_tolerance is not None:
             params["bd_tolerance"] = bd_tolerance
         if overflow_weight is not None:

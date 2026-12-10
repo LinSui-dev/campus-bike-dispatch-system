@@ -71,6 +71,7 @@ def station_outlook(state: Mapping[str, Any], scenario: Mapping[str, Any], param
     """
     predicted, horizon = forecast(state, scenario, params, network)
     method = params.get("target_method", "fluid-v2")
+    staging = float(params.get("staging_max_wait_min", 0)) > 0
     sd = build_supply_demand(state["stations"], predicted, int(params["safety_stock"]),
                              int(state["sim_time_sec"]), horizon, method,
                              float(params.get("bd_tolerance", DEFAULT_BD_TOLERANCE)))
@@ -83,12 +84,20 @@ def station_outlook(state: Mapping[str, Any], scenario: Mapping[str, Any], param
         if method == "birth-death":
             # 可接受区间：高于上限的部分需要腾（计入满站目标），降到下限以内都可以给出
             overflow = row["excess"]
-            surplus = 0 if row["demand"] > 0 else row["supply"]
+            if staging:   # 候车装车时，窗口内预计溢出的车也可以等它停进来再取
+                overflow = max(overflow, math.ceil(fc.max_level - cap - 1e-9))
+            surplus = 0 if row["demand"] > 0 else max(row["supply"], overflow if staging else 0)
         else:
             overflow = max(0, math.ceil(fc.max_level - cap - 1e-9))
-            surplus = 0 if row["demand"] > 0 else max(row["supply"], min(stock, overflow))
-        rows[sid] = {"station_id": sid, "supply": row["supply"], "demand": row["demand"],
-                     "surplus": surplus, "deficit": row["demand"], "overflow": overflow,
+            # 不候车时只能取到站时已有的车，溢出量以当前库存为限
+            surplus = 0 if row["demand"] > 0 else max(row["supply"], overflow if staging else min(stock, overflow))
+        demand = row["demand"]
+        if overflow > 0 and fc.first_shortage_sec is None:
+            # 窗口内只会被停满、不会缺车（如上课前的教学楼）：低于安全库存也不用补，车马上会停进来
+            demand = 0
+            surplus = max(row["supply"], overflow if staging else min(stock, overflow))
+        rows[sid] = {"station_id": sid, "supply": row["supply"], "demand": demand,
+                     "surplus": surplus, "deficit": demand, "overflow": overflow,
                      "target": row["target"],
                      "first_shortage_sec": fc.first_shortage_sec, "first_full_sec": fc.first_full_sec}
     return rows, predicted, horizon
@@ -112,7 +121,9 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
         book.overflow_weight = float(params["overflow_weight"])
     exec_opts = ctx.get("execution") or {}
     claims = exec_opts.get("claims") or {}
-    for sid, q in (claims.get("pickup") or {}).items():    # 执行方已承诺、尚未完成的取送：不再重复安排
+    staged_claims = claims.get("staged_pickup") or {}
+    for sid, q in [*(claims.get("pickup") or {}).items(), *staged_claims.items()]:
+        # 执行方已承诺、尚未完成的取送（含候车取车）：不再重复安排
         if sid in book.surplus:
             book.surplus[sid] = max(0, book.surplus[sid] - int(q))
     for sid, q in (claims.get("dropoff") or {}).items():
@@ -138,9 +149,10 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
     oracle = RouteOracle(network, int(params["step_sec"]), float(params["dispatch_speed_kmh"]),
                          visible_closures(events, now), timed=bool(exec_opts.get("timed_network")))
     budget = exec_opts.get("pickup_budget")
+    staging = int(float(params.get("staging_max_wait_min", 0)) * 60)
     planner = Planner(oracle, book, now, now + horizon,
                       float(params.get("handling_sec_per_bike", DEFAULT_HANDLING_SEC)),
-                      None if budget is None else int(budget))
+                      None if budget is None else int(budget), staging)
     cursors = [VehicleCursor(v["id"], int(v["capacity"]), v["station_id"],
                              max(now, int(v["available_sec"])), int(v["load"])) for v in fleet]
 
@@ -150,7 +162,7 @@ def plan_routes(context: Mapping[str, Any], network: NetworkPort) -> dict[str, A
             planner.unload(cursor)
     elif method in ("nearest_neighbor", "alns"):
         template = Planner(oracle, book.clone(), planner.now, planner.window_end, planner.handling,
-                           planner.pickup_budget)
+                           planner.pickup_budget, staging)
         templates = copy.deepcopy(cursors)
         build_nearest_neighbor(planner, cursors)
         if method == "alns":

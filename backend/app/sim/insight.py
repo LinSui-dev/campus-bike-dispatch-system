@@ -20,7 +20,8 @@ def public_state(raw: dict, *, cfg: dict | None = None) -> dict:
         routes.append({"id": r["id"], "vehicle_id": r["vehicle_id"], "status": r["status"],
                        "stops": [{"station_id": s["station_id"], "action": s["action"], "quantity": s["quantity"],
                                   "actual_quantity": s["actual_quantity"], "status": s["status"],
-                                  "estimated_arrival_sec": s["estimated_arrival_sec"]} for s in r["stops"]]})
+                                  "estimated_arrival_sec": s["estimated_arrival_sec"],
+                                  "not_before_sec": s.get("not_before_sec")} for s in r["stops"]]})
     vehicles = []
     for v in fleet.get("vehicles", []):
         leg = v.get("leg")

@@ -15,7 +15,7 @@ export const pct = (v: number | null | undefined, digits = 1) => v == null ? '�
 
 export const vehicleStatus: Record<VehicleStatus, string> = {
   idle: '空闲', empty_travel: '空车前往', loading: '装车中', loaded_travel: '载车行驶',
-  unloading: '卸车中', blocked: '受阻', route_waiting: '收车',
+  unloading: '卸车中', blocked: '受阻', route_waiting: '收车', staged: '候车装车',
 }
 export const reasonText: Record<string, string> = {
   deficit: '补车：预计缺车', surplus: '取车：车多/将满站', unload: '卸空车上余车',

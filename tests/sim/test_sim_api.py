@@ -23,7 +23,8 @@ def test_schema_lists_every_setting_with_defaults(client):
     assert {"demand.scale", "fleet.count", "fleet.capacity", "dispatch.method", "dispatch.target_method",
             "dispatch.check_interval_min", "events.announced", "seed"} <= paths
     scenario = next(f for g in body["schema"]["groups"] for f in g["fields"] if f["path"] == "scenario_id")
-    assert scenario["options"][0]["value"] == "campus-class-day"
+    assert [o["value"] for o in scenario["options"][:2]] == ["weekday", "campus-class-day"]
+    assert scenario["options"][0]["initial_stock"]["M04"] > scenario["options"][0]["initial_stock"]["M08"]
     assert len(body["stations"]) == 14 and body["map"]["width"] > 0
 
 
@@ -33,7 +34,7 @@ def test_invalid_config_rejected_with_field_path():
     assert exc.value.details["errors"][0]["path"] == "fleet.count"
     with pytest.raises(Exception):
         sim_config.normalize({"sim": {"step_sec": 60}, "dispatch": {"check_interval_min": 1.5}})
-    assert sim_config.normalize({})["dispatch"]["method"] == "nearest_neighbor"
+    assert sim_config.normalize({})["dispatch"]["method"] == "alns"
 
 
 def advance(client, run_id, until_sec):
