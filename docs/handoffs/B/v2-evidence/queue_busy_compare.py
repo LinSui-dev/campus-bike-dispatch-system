@@ -2,7 +2,7 @@
 
 在含 A/D/B v2 代码的集成工作区根目录运行（如 origin/test/e-integration 的 worktree，替换为本分支的 v2_adapter.py）：
     PYTHONPATH=.:backend [MAXD=60] python queue_busy_compare.py greedy,min_cost_flow 42,43 [需求倍数]
-需求倍数不为 1 时，复制 campus-class-day 并把所有 OD 基础率乘以该倍数（新场景不含事件）。
+需求倍数不为 1 时，复制 campus-class-day 并把所有 OD 基础率乘以该倍数。新场景照常叠加活动和修路事件（按时钟窗口生效），考试周只绑定 campus-class-day，不叠加。
 """
 import sys, tempfile, pathlib
 from fastapi.testclient import TestClient
