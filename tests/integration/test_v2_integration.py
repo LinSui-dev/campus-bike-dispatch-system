@@ -85,14 +85,30 @@ def test_v2_full_day_runs_through_http_with_events_and_fleet(tmp_path):
             previous = positions
         assert moved, '调度车位置在整个窗口内没有变化'
 
-        final = finish(flow, run_id)
+        both_busy = False
+        while flow.state(run_id)['status'] == 'running':
+            flow.advance()
+            if all(vehicle['status'] != 'idle' for vehicle in flow.state(run_id)['fleet']['vehicles']):
+                both_busy = True
+        final = client.get(f'/api/v1/runs/{run_id}/state').json()
         assert final['status'] == 'completed' and final['sim_time_sec'] == 55800
         events = {e['id']: e['status'] for e in final['events']}
         assert events == {'event-activity-in': 'ended', 'event-activity-out': 'ended',
                           'event-exam-week': 'ended', 'event-roadwork': 'ended'}
+        assert both_busy, '两辆调度车从未同时进入忙碌状态'
         assert final['fleet']['metrics']['picked_quantity'] > 0
         assert final['fleet']['metrics']['picked_quantity'] == final['fleet']['metrics']['delivered_quantity']
         assert final['metrics']['dispatch_quantity'] == final['fleet']['metrics']['picked_quantity']
+        assert max(len(route['stops']) for route in final['fleet']['routes']) >= 3
+        assert all(stop['actual_quantity'] == stop['quantity']
+                   for route in final['fleet']['routes'] for stop in route['stops']
+                   if stop['status'] == 'completed')
+        shortage = {sid for sid, row in final['station_metrics'].items() if row['shortage_sec'] > 0}
+        assert shortage and final['metrics']['shortage_station_min'] > 0
+        assert sum(row['borrow_failed'] for row in final['station_metrics'].values()) > 0
+        assert any(stop['station_id'] in shortage and stop['action'] == 'dropoff'
+                   and stop['actual_quantity'] > 0
+                   for route in final['fleet']['routes'] for stop in route['stops'])
         assert sum(row['unreachable_requests'] for row in final['station_metrics'].values()) > 0
         assert len(final['auto_checks']) == 62
         assert any(check.get('route_ids') for check in final['auto_checks'])
@@ -177,6 +193,74 @@ def test_v2_control_stream_and_reset(tmp_path):
         assert reset.json() == {'mode': 'idle', 'saved': True, 'run_id': run_id}
         assert client.get('/api/v1/runtime').json()['mode'] == 'idle'
         assert client.get(f'/api/v1/runs/{run_id}/state').status_code == 404
+
+
+def test_v2_manual_queue_releases_after_both_vehicles_finish(tmp_path):
+    """A's executor queues a third route while both vehicles are busy, then assigns it."""
+    app, client = client_for(tmp_path)
+    with client:
+        start = start_v2(client, request_id='e2e-queue', scenario_id='morning',
+                         params=dict(PARAMS, duration_min=60), algorithm='none', auto_dispatch=False)
+        run_id, flow = start['run_id'], app.state.v2
+        flow.routes(run_id, 'queue-1', [
+            {'id': 'q1', 'vehicle_id': 'vehicle-001', 'stops': [
+                {'station_id': 'M01', 'action': 'pickup', 'quantity': 2},
+                {'station_id': 'M04', 'action': 'dropoff', 'quantity': 2}]},
+            {'id': 'q2', 'vehicle_id': 'vehicle-002', 'stops': [
+                {'station_id': 'E01', 'action': 'pickup', 'quantity': 2},
+                {'station_id': 'E03', 'action': 'dropoff', 'quantity': 2}]},
+            {'id': 'q3', 'stops': [
+                {'station_id': 'M10', 'action': 'pickup', 'quantity': 2},
+                {'station_id': 'M13', 'action': 'dropoff', 'quantity': 2}]},
+        ])
+        state = flow.state(run_id)
+        assert len(state['fleet']['queue']) == 1
+        assert {route['status'] for route in state['fleet']['routes']} == {'active', 'queued'}
+
+        final = finish(flow, run_id)
+        assert final['fleet']['queue'] == []
+        assert {route['status'] for route in final['fleet']['routes']} == {'completed'}
+        assert final['fleet']['metrics']['queue_wait_sec'] > 0
+        assert final['fleet']['metrics']['picked_quantity'] == 6
+        assert final['fleet']['metrics']['picked_quantity'] == final['fleet']['metrics']['delivered_quantity']
+        assert all(stop['actual_quantity'] == stop['quantity']
+                   for route in final['fleet']['routes'] for stop in route['stops'])
+
+
+def test_v2_manual_replan_keeps_current_stop_and_replaces_tail(tmp_path):
+    """A's replan keeps the current leg/stop and only replaces the not-started tail."""
+    app, client = client_for(tmp_path)
+    with client:
+        start = start_v2(client, request_id='e2e-replan', scenario_id='morning',
+                         params=dict(PARAMS, duration_min=120), algorithm='none', auto_dispatch=False)
+        run_id, flow = start['run_id'], app.state.v2
+        flow.routes(run_id, 'replan-base', [{
+            'id': 'r1', 'vehicle_id': 'vehicle-001', 'stops': [
+                {'station_id': 'M01', 'action': 'pickup', 'quantity': 4, 'estimated_arrival_sec': 0},
+                {'station_id': 'M04', 'action': 'dropoff', 'quantity': 2, 'estimated_arrival_sec': 180},
+                {'station_id': 'M10', 'action': 'pickup', 'quantity': 2, 'estimated_arrival_sec': 420},
+                {'station_id': 'E01', 'action': 'dropoff', 'quantity': 4, 'estimated_arrival_sec': 900}],
+        }])
+        for _ in range(3):
+            flow.advance()
+        state = flow.state(run_id)
+        vehicle = next(v for v in state['fleet']['vehicles'] if v['id'] == 'vehicle-001')
+        assert vehicle['status'] == 'loaded_travel' and vehicle['cargo'] == 4
+        result = flow.replan(run_id, 'replan-1', 'vehicle-001', [
+            {'station_id': 'M10', 'action': 'pickup', 'quantity': 2},
+            {'station_id': 'E01', 'action': 'dropoff', 'quantity': 4},
+        ], vehicle['revision'])
+        assert result['locked_stop_index'] == 1
+        route = next(r for r in flow.state(run_id)['fleet']['routes'] if r['id'] == 'r1')
+        assert [stop['station_id'] for stop in route['stops']] == ['M01', 'M04', 'M10', 'E01']
+        assert route['stops'][0]['status'] == 'completed'
+        assert route['stops'][1]['status'] == 'travelling'
+
+        final = finish(flow, run_id)
+        route = next(r for r in final['fleet']['routes'] if r['id'] == 'r1')
+        assert [stop['actual_quantity'] for stop in route['stops']] == [4, 2, 2, 4]
+        assert final['fleet']['metrics']['picked_quantity'] == 6
+        assert final['fleet']['metrics']['picked_quantity'] == final['fleet']['metrics']['delivered_quantity']
 
 
 def test_v2_fixture_profile_matches_browser_contract(tmp_path):

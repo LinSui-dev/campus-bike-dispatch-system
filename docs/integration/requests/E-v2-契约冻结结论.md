@@ -216,6 +216,7 @@
 
 ### 8.4 证据
 
-- HTTP/WS 全链路：`tests/integration/test_v2_integration.py`（4 个用例）。
+- HTTP/WS 全链路：`tests/integration/test_v2_integration.py`（6 个用例，含手动排队释放与重规划替换尾部）。
+- 对照 14/15 的功能审计：`docs/integration/results/v2-功能审计.md`。
 - 真实 campus 浏览器：`frontend/tests/campus-v2.spec.ts` 最后一节，命令见 `docs/integration/results/v2-集成记录.md` 6.3。
 - 截图：`docs/integration/results/evidence/v2/`。
