@@ -68,7 +68,7 @@ class RunManager:
             deepcopy(self.store.all(t.stations) if stations is None else stations),
             snap_tolerance_px=self.store.metadata['snap_tolerance_px'])
 
-    def station_write(self, value, identifier=None):
+    def station_write(self, value, identifier=None, allow_related=False):
         self.idle()
         if identifier:
             validate('StationPatch', value)
@@ -87,7 +87,7 @@ class RunManager:
             raise DomainError('INVALID_STATION', '道路服务不能改变站点ID')
         stations = [s for s in self.store.all(t.stations) if s['id'] != station['id']] + [station]
         self.network(stations)  # Rebuild before committing; no stale cache survives a structure edit.
-        return self.store.save_station(station, replace=identifier is not None)
+        return self.store.save_station(station, replace=identifier is not None, allow_related=allow_related)
 
     def snapshot_config(self, request, *, batch_request=None, dispatch_times=None):
         params_rules(request['params'])

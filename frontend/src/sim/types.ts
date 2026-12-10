@@ -8,7 +8,12 @@ export type Field = {
 export type Group = { id: string; label: string; fields: Field[] }
 export type Config = Record<string, any>
 
-export type Station = { id: string; name: string; campus: string; x: number; y: number; capacity: number; initial_stock?: number; stock?: number }
+export type Station = {
+  id: string; name: string; campus: string; zone?: string; x: number; y: number; capacity: number
+  initial_stock?: number; stock?: number; active?: boolean
+}
+export type StationSummary = { active: number; bikes: number; docks: number; class_size: number; weekday_trips: number }
+export type StationsView = { zones: string[]; stations: (Station & { zone: string; initial_stock: number; active: boolean })[]; summary: StationSummary }
 export type Road = { id: string; polyline: Point[]; cross_campus: boolean; length_m: number }
 export type Setup = {
   schema: { groups: Group[]; defaults: Config }

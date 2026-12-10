@@ -2,15 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import type { LayerGroup, Map as LeafletMap, Marker } from 'leaflet'
-import { colorOf, stockColor, vehicleStatus } from '../sim/format'
+import { colorOf, stockColor, vehicleStatus, ZONE_COLORS, zoneColor } from '../sim/format'
 import type { ActiveRoute, Point, Road, SimEvent, Station, Vehicle } from '../sim/types'
 
 const props = defineProps<{
   width: number; height: number; imageUrl: string; profile: string
   roads: Road[]; stations: Station[]; vehicles: Vehicle[]; routes: ActiveRoute[]; events: SimEvent[]
   selected: string | null
+  /** 站点设置模式：按属性着色、显示车位数，未启用站点半透明；placing 时点地图新建站点 */
+  editing?: boolean; placing?: boolean
 }>()
-const emit = defineEmits<{ select: [id: string | null] }>()
+const emit = defineEmits<{ select: [id: string | null]; place: [point: Point] }>()
 
 const el = ref<HTMLDivElement>()
 const showRoads = ref(false)
@@ -46,9 +48,9 @@ function drawRoads() {
 function stationIcon(s: Station) {
   const stock = s.stock ?? s.initial_stock ?? 0
   const node = document.createElement('div')
-  node.className = 'st' + (s.id === props.selected ? ' sel' : '')
-  node.style.setProperty('--c', stockColor(stock, s.capacity))
-  node.innerHTML = `<b>${stock}</b>`
+  node.className = 'st' + (s.id === props.selected ? ' sel' : '') + (s.active === false ? ' off' : '')
+  node.style.setProperty('--c', props.editing ? zoneColor(s.zone) : stockColor(stock, s.capacity))
+  node.innerHTML = `<b>${props.editing ? s.capacity : stock}</b>`
   return L.divIcon({ html: node, className: 'st-wrap', iconSize: [30, 30], iconAnchor: [15, 15] })
 }
 
@@ -57,7 +59,9 @@ function drawStations() {
   for (const [id, m] of stationMarkers) if (!ids.has(id)) { stationLayer.removeLayer(m); stationMarkers.delete(id) }
   for (const s of props.stations) {
     const stock = s.stock ?? s.initial_stock ?? 0
-    const tip = `${s.name}　${stock} / ${s.capacity} 辆`
+    const tip = props.editing
+      ? `${s.name}　${s.zone ?? ''} · ${s.capacity} 车位 · 早 7 点 ${s.initial_stock} 辆${s.active === false ? ' · 未启用' : ''}`
+      : `${s.name}　${stock} / ${s.capacity} 辆`
     let m = stationMarkers.get(s.id)
     if (!m) {
       m = L.marker(ll([s.x, s.y]), { icon: stationIcon(s), keyboard: false }).bindTooltip(tip, { direction: 'top', offset: [0, -14] })
@@ -160,7 +164,10 @@ onMounted(() => {
   routeLayer = L.layerGroup().addTo(map)
   stationLayer = L.layerGroup().addTo(map)
   vehicleLayer = L.layerGroup().addTo(map)
-  map.on('click', () => emit('select', null))
+  map.on('click', e => {
+    if (props.placing) emit('place', [e.latlng.lng, props.height - e.latlng.lat])
+    else emit('select', null)
+  })
   // 用户拖动或缩放之前，容器尺寸变化时始终重新适配全图（初次挂载时容器可能尚未定型）
   let touched = false
   el.value!.addEventListener('mousedown', () => { touched = true })
@@ -177,7 +184,8 @@ onMounted(() => {
 watch([showRoads, closed], () => map && drawRoads())
 watch(() => props.events, () => map && drawEvents())
 watch(() => [props.routes, props.vehicles, showRoutes.value], () => { if (map) { drawRoutes(); drawVehicles() } })
-watch(() => [props.stations, props.selected], () => map && drawStations())
+watch(() => [props.stations, props.selected, props.editing], () => map && drawStations())
+watch(() => props.placing, on => el.value?.classList.toggle('placing', !!on))
 onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
 </script>
 
@@ -185,11 +193,15 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
   <div class="map-box">
     <div ref="el" class="map" />
     <div class="map-tools">
-      <label><input v-model="showRoutes" type="checkbox" />调度路线</label>
+      <label v-if="!editing"><input v-model="showRoutes" type="checkbox" />调度路线</label>
       <label><input v-model="showRoads" type="checkbox" />道路</label>
       <button class="ghost" @click="fit">全图</button>
     </div>
-    <div class="map-legend">
+    <div v-if="editing" class="map-legend">
+      <span v-for="(c, z) in ZONE_COLORS" :key="z"><i :style="{ background: c }" />{{ z }}</span>
+      <span><i style="background:#bbb;opacity:.5" />未启用</span><span>数字 = 车位数</span>
+    </div>
+    <div v-else class="map-legend">
       <span><i style="background:#c0392b" />缺车</span><span><i style="background:#e67e22" />偏少</span>
       <span><i style="background:#1e8449" />正常</span><span><i style="background:#2471a3" />偏满</span>
       <span><i style="background:#6c3fb5" />满站</span>

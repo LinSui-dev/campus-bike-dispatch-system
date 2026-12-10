@@ -53,7 +53,8 @@ GROUPS: list[dict[str, Any]] = [
              help="所有起终点的骑行需求率统一乘以该倍数"),
         _bool("events.activity", "体育馆大型活动", True, "活动开始前大量到场、结束后集中散场"),
         _bool("events.exam_week", "考试周", False, "晚间自习需求上升（仅全天上课日）"),
-        _bool("events.roadwork", "跨校区道路施工", True, "施工期间封闭跨校区道路，两校区断开"),
+        _bool("events.roadwork", "教学区道路施工", True,
+              "13:00–17:00 封闭 9 号教学楼与 5 号教学楼之间的道路，骑行和调度车需绕行（跨校区道路不会封）"),
         _bool("events.announced", "事件提前公告", True,
               "开启：提前 30 分钟公告，调度可预先布局；关闭：事件发生时才可见"),
     ]},
@@ -115,9 +116,18 @@ def defaults() -> dict:
     return cfg
 
 
+def ensure_weekday(store) -> None:
+    """工作日场景的 OD 运行时按站点属性生成；库里只放一个无 OD 的占位，供 v1 快照校验使用。"""
+    from app.models import tables as t
+    if any(s["id"] == weekday.SCENARIO_ID for s in store.all(t.scenarios)):
+        return
+    with store.engine.begin() as db:
+        store._put_scenario(db, weekday.stub())
+
+
 def scenarios_with_weekday(stored: list[dict]) -> list[dict]:
-    """库中场景 + 按课表生成的工作日场景（排在最前）。"""
-    return [weekday.scenario()] + [s for s in stored if s["id"] != weekday.SCENARIO_ID]
+    """工作日场景排在最前，其余为库中原有场景。"""
+    return [weekday.stub()] + [s for s in stored if s["id"] != weekday.SCENARIO_ID]
 
 
 def schema(scenarios: list[dict]) -> dict:
@@ -127,7 +137,7 @@ def schema(scenarios: list[dict]) -> dict:
             if field["path"] == "scenario_id":
                 field["options"] = [{"value": s["id"], "label": s["name"],
                                      "start_minute": s["start_minute"], "duration_min": s["duration_min"],
-                                     "initial_stock": weekday.INITIAL_STOCK if s["id"] == weekday.SCENARIO_ID else None}
+}
                                     for s in scenarios]
     return {"groups": groups, "defaults": defaults()}
 
@@ -194,8 +204,9 @@ def build(manager, profile: str, cfg: dict) -> tuple[dict, dict]:
     """返回 (snapshot, options)。manager 为 v1 RunManager（复用其站点/路网/场景快照与校验）。"""
     store = manager.store
     generated = cfg["scenario_id"] == weekday.SCENARIO_ID
-    # 工作日场景不入库：借用同为 07:00–22:30 的全天上课日做快照校验，再换成生成的需求与初始库存
-    stored_id = "campus-class-day" if generated else cfg["scenario_id"]
+    if generated:
+        ensure_weekday(store)
+    stored_id = cfg["scenario_id"]
     scenario = store.scenario(stored_id)
     d, s, f = cfg["dispatch"], cfg["sim"], cfg["fleet"]
     request = {"scenario_id": stored_id, "seed": cfg["seed"],
@@ -205,11 +216,8 @@ def build(manager, profile: str, cfg: dict) -> tuple[dict, dict]:
                           "speed": float(s["speed"]), "horizon_min": d["horizon_min"],
                           "safety_stock": d["safety_stock"], "max_dispatch": d["max_dispatch"]}}
     snapshot, _ = manager.snapshot_config(request)
-    if generated:
-        ids = {st["id"] for st in snapshot["stations"]}
-        snapshot["scenario"] = weekday.scenario(ids)
-        for st in snapshot["stations"]:
-            st["initial_stock"] = min(st["capacity"], weekday.INITIAL_STOCK.get(st["id"], st["initial_stock"]))
+    if generated:      # 按当前启用站点的属性与车位生成需求；初始库存即站点设置里的“早 7 点库存”
+        snapshot["scenario"] = weekday.scenario(snapshot["stations"])
     scale = float(cfg["demand"]["scale"])
     for od in snapshot["scenario"]["od_demands"]:
         od["rate_per_min"] = od["rate_per_min"] * scale
@@ -217,6 +225,10 @@ def build(manager, profile: str, cfg: dict) -> tuple[dict, dict]:
     kinds = {"activity": cfg["events"]["activity"], "exam_week": cfg["events"]["exam_week"],
              "road_closure": cfg["events"]["roadwork"]}
     events = [e for e in events if kinds.get(e["kind"], False)]
+    active = {st["id"] for st in snapshot["stations"]}
+    for e in events:     # 停用的站点不再出现在事件需求里
+        e["demand_adjustments"] = [a for a in e["demand_adjustments"]
+                                   if a["origin_id"] in active and a["destination_id"] in active]
     if not cfg["events"]["announced"]:
         for e in events:
             e["announced_sec"] = None

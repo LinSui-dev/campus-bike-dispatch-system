@@ -60,9 +60,88 @@ def register(application, profile: str) -> None:
                     "image_url": f"/assets/{profile if profile == 'campus' else 'fixtures'}/" + meta["image_file"],
                     "profile": profile},
                 "roads": m.store.network,
-                "stations": [{k: s[k] for k in ("id", "name", "campus", "x", "y", "capacity", "initial_stock")}
+                "stations": [{k: s[k] for k in ("id", "name", "campus", "zone", "x", "y", "capacity", "initial_stock")}
                              for s in stations],
                 "current": {"run_id": flow(request).run_id}}
+
+    # ---------------- 站点设置 ----------------
+
+    EDITABLE = {"name", "zone", "capacity", "initial_stock", "active"}
+
+    def stations_view(m):
+        from . import weekday
+        all_stations = m.store.all(t.stations)
+        active = [s for s in all_stations if s["active"]]
+        return {"zones": list(weekday.ZONES), "stations": all_stations,
+                "summary": {"active": len(active), "bikes": sum(s["initial_stock"] for s in active),
+                            "docks": sum(s["capacity"] for s in active),
+                            "class_size": weekday.class_size(active),
+                            "weekday_trips": round(weekday.expected_trips(active))}}
+
+    def editable(request):
+        """站点改动会影响路网与需求：仿真运行中（含已结束未重置）不允许修改。"""
+        f = flow(request)
+        if f.mode != "idle":
+            raise DomainError("BUSY", "仿真占用中：请先在仿真页点「重置」，再修改站点", status=409)
+
+    def checked(value: dict, allowed: set) -> dict:
+        unknown = set(value) - allowed
+        if unknown:
+            raise DomainError("VALIDATION_ERROR", f"不能修改字段：{', '.join(sorted(unknown))}", status=422)
+        from . import weekday
+        if "zone" in value and value["zone"] not in weekday.ZONES:
+            raise DomainError("VALIDATION_ERROR", "站点属性非法", status=422)
+        return value
+
+    @application.get(PREFIX + "/stations")
+    def list_stations(request: Request):
+        m = manager(request)
+        with m.lock:
+            return stations_view(m)
+
+    @application.patch(PREFIX + "/stations/{station_id}")
+    def patch_station(station_id: str, request: Request, value: dict = Body(...)):
+        m = manager(request)
+        with m.lock:
+            editable(request)
+            m.station_write(checked(value, EDITABLE), station_id, allow_related=True)
+            return stations_view(m)
+
+    @application.post(PREFIX + "/stations", status_code=201)
+    def create_station(request: Request, value: dict = Body(...)):
+        """在地图上点选位置新建站点：自动吸附到最近的道路，校区取最近已有站点的校区。"""
+        m = manager(request)
+        with m.lock:
+            editable(request)
+            body = checked(dict(value), EDITABLE | {"x", "y"})
+            existing = m.store.all(t.stations)
+            nearest = min(existing, key=lambda s: (s["x"] - body["x"]) ** 2 + (s["y"] - body["y"]) ** 2)
+            used = {s["id"] for s in existing}
+            new_id = next(f"U{i:02d}" for i in range(1, 1000) if f"U{i:02d}" not in used)
+            station = {"id": new_id, "name": body.get("name") or f"新站点{new_id}", "campus": nearest["campus"],
+                       "zone": body.get("zone", "教学"), "x": float(body["x"]), "y": float(body["y"]),
+                       "capacity": int(body.get("capacity", 40)), "initial_stock": int(body.get("initial_stock", 0)),
+                       "active": bool(body.get("active", True))}
+            try:
+                m.station_write(station, allow_related=True)
+            except Exception as exc:
+                if getattr(exc, "code", "") in ("INVALID_STATION", "UNREACHABLE"):
+                    raise DomainError("INVALID_STATION", "该位置离道路太远或不连通，请点在道路上", status=422) from exc
+                raise
+            return stations_view(m)
+
+    @application.delete(PREFIX + "/stations/{station_id}")
+    def delete_station(station_id: str, request: Request):
+        """只能删除在系统里新建的站点；原始站点请停用。"""
+        m = manager(request)
+        with m.lock:
+            editable(request)
+            if not station_id.startswith("U"):
+                raise DomainError("VALIDATION_ERROR", "原始站点不能删除，可以停用", status=422)
+            remaining = [s for s in m.store.all(t.stations) if s["id"] != station_id]
+            m.network(remaining)
+            m.store.delete_station(station_id, True)
+            return stations_view(m)
 
     @application.post(PREFIX + "/runs", status_code=201)
     def start(request: Request, value: dict = Body(default={})):

@@ -194,7 +194,7 @@ def test_v2_full_day_fleet_events_and_scenario_merge(client, app):
     mid = client.get(f"{P}/runs/{run_id}/state").json()
     closure = next(event for event in mid["campusFlow"]["events"] if event["id"] == "event-roadwork")
     assert closure["status"] == "active"
-    assert set(closure["closed_edge_ids"]) == {"E133", "E134", "E135", "E136", "E137", "E138"}
+    assert set(closure["closed_edge_ids"]) == {"E045", "E061", "E058"}
 
     previous = {v["id"]: tuple(v["position"]) for v in mid["campusFlow"]["vehicles"]}
     moved = False

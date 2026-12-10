@@ -17,7 +17,7 @@ EVENT_NAMES = {
     'event-activity-in': '体育馆大型活动（入场）',
     'event-activity-out': '体育馆大型活动（散场）',
     'event-exam-week': '考试周（晚间）',
-    'event-roadwork': '跨校区道路施工',
+    'event-roadwork': '教学区道路施工',
 }
 KIND_NAMES = {'activity': '大型活动', 'exam_week': '考试周', 'road_closure': '道路施工'}
 
@@ -90,9 +90,11 @@ def build_day_events(store, scenario, profile, step_sec=60):
 
     roadwork = draft['roadwork']
     closure = _window(scenario, roadwork['window'], step_sec)
-    if closure:
-        add('event-roadwork', 'road_closure', closure, [], roadwork['closed_edge_ids'],
-            announced=closure[0] - 1800)
+    # 跨校区道路是两校区唯一通道，现实中不会整段封闭施工：无论数据怎么写都不封
+    cross = {e['id'] for e in store.network['edges'] if e.get('cross_campus')}
+    closed = [e for e in roadwork['closed_edge_ids'] if e not in cross]
+    if closure and closed:
+        add('event-roadwork', 'road_closure', closure, [], closed, announced=closure[0] - 1800)
 
     if any(event['end_sec'] > duration for event in events):
         return [], {}

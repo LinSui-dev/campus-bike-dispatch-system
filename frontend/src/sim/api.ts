@@ -1,4 +1,4 @@
-import type { CompareJob, Config, Decision, Insight, RunState, Series, Setup } from './types'
+import type { CompareJob, Config, Decision, Insight, RunState, Series, Setup, StationsView } from './types'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details?: unknown) { super(message) }
@@ -36,6 +36,11 @@ export const api = {
   compare: (body: { base: Config; variants: { label: string; patch: Config }[]; seeds: number[] }) =>
     request<CompareJob>('POST', '/api/sim/compare', body),
   compareJob: (id: string) => request<CompareJob>('GET', '/api/sim/compare/' + encodeURIComponent(id)),
+  stations: () => request<StationsView>('GET', '/api/sim/stations'),
+  patchStation: (id: string, patch: Record<string, unknown>) =>
+    request<StationsView>('PATCH', '/api/sim/stations/' + encodeURIComponent(id), patch),
+  createStation: (body: Record<string, unknown>) => request<StationsView>('POST', '/api/sim/stations', body),
+  deleteStation: (id: string) => request<StationsView>('DELETE', '/api/sim/stations/' + encodeURIComponent(id)),
 }
 
 /** 订阅运行状态；连接断开时回调 onClose（由调用方决定是否重连）。 */

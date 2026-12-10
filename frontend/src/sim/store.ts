@@ -134,3 +134,9 @@ export async function select(stationId: string | null) {
 export const resetConfig = () => { if (sim.setup) sim.config = clone(sim.setup.schema.defaults) }
 export const stationName = (id: string) =>
   sim.setup?.stations.find(s => s.id === id)?.name ?? id
+
+/** 站点改动后刷新地图用的站点列表（保留当前配置）。 */
+export async function reloadStations() {
+  const fresh = await api.setup()
+  if (sim.setup) sim.setup.stations = fresh.stations
+}

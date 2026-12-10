@@ -24,7 +24,8 @@ def test_schema_lists_every_setting_with_defaults(client):
             "dispatch.check_interval_min", "events.announced", "seed"} <= paths
     scenario = next(f for g in body["schema"]["groups"] for f in g["fields"] if f["path"] == "scenario_id")
     assert [o["value"] for o in scenario["options"][:2]] == ["weekday", "campus-class-day"]
-    assert scenario["options"][0]["initial_stock"]["M04"] > scenario["options"][0]["initial_stock"]["M08"]
+    zones = {s["id"]: s["zone"] for s in body["stations"]}
+    assert zones["M06"] == "教学" and zones["M18"] == "宿舍"
     assert len(body["stations"]) == 14 and body["map"]["width"] > 0
 
 

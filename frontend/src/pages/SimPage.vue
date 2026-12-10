@@ -6,17 +6,11 @@ import RunBar from '../components/RunBar.vue'
 import SimMap from '../components/SimMap.vue'
 import StationInsight from '../components/StationInsight.vue'
 import TrendPanel from '../components/TrendPanel.vue'
-import { getPath, select, sim } from '../sim/store'
+import { select, sim } from '../sim/store'
 
 const tab = ref<'station' | 'decisions' | 'trend'>('decisions')
 const locked = computed(() => !!sim.run && ['running', 'paused'].includes(sim.run.status))
-const stations = computed(() => {
-  if (sim.run) return sim.run.stations
-  // 未开始时按所选场景的初始库存显示（工作日场景为早 7 点的分布）
-  const field = sim.setup?.schema.groups.flatMap(g => g.fields).find(f => f.path === 'scenario_id')
-  const layout = field?.options?.find(o => o.value === getPath(sim.config, 'scenario_id'))?.initial_stock
-  return (sim.setup?.stations ?? []).map(s => layout?.[s.id] != null ? { ...s, initial_stock: Math.min(s.capacity, layout[s.id]) } : s)
-})
+const stations = computed(() => sim.run?.stations ?? sim.setup?.stations ?? [])
 watch(() => sim.selected, id => { if (id) tab.value = 'station' })
 </script>
 

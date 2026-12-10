@@ -112,9 +112,10 @@ class Store:
             if db.execute(select(table.c.id).where(table.c.id == identifier)).first():
                 raise DomainError('DUPLICATE_ID', 'ID已存在', {'id': identifier}, 409)
 
-    def save_station(self, station, replace=False):
+    def save_station(self, station, replace=False, allow_related=False):
         # Network construction is performed before this transaction by the manager.
-        if not station['active']:
+        # allow_related：新版仿真的需求由站点属性生成，停用站点不必先清理旧场景的 OD
+        if not station['active'] and not allow_related:
             with self.engine.connect() as db:
                 related = db.execute(select(t.od_demands.c.id).where(or_(
                     t.od_demands.c.origin_id == station['id'], t.od_demands.c.destination_id == station['id']))).first()
