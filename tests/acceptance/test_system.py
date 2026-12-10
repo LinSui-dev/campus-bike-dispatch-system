@@ -16,11 +16,12 @@ pytestmark = pytest.mark.acceptance
 EXPECTED_SCENARIOS = {
     "morning", "morning-dismissal", "lunch", "afternoon-class",
     "afternoon-dismissal", "dinner", "evening-class", "evening",
+    "campus-class-day",
 }
 
 
 def test_health_map_and_formal_campus_profile(client):
-    """AC-D03 / AC-E02: implemented health and the 14-station, 8-scenario campus profile."""
+    """AC-D03 / AC-E02: implemented health and the 14-station, 9-scenario campus profile."""
     health = client.get(f"{P}/health")
     assert health.status_code == 200
     assert health.json() == {"status": "ok", "stage": "implemented"}
@@ -40,6 +41,9 @@ def test_health_map_and_formal_campus_profile(client):
     scenarios = client.get(f"{P}/scenarios").json()["items"]
     assert {s["id"] for s in scenarios} == EXPECTED_SCENARIOS
     assert all(s["is_preset"] for s in scenarios)
+    full_day = next(s for s in scenarios if s["id"] == "campus-class-day")
+    assert (full_day["start_minute"], full_day["duration_min"]) == (420, 930)
+    assert full_day["od_demands"]
 
     image = client.get(info["image_url"])
     assert image.status_code == 200
@@ -167,6 +171,66 @@ def test_single_run_slot_rejects_second_start(client):
     assert stopped.status_code == 200
     assert client.get(f"{P}/runtime").json()["mode"] == "idle"
     assert client.post(f"{P}/runs", json=run_request("acc-slot-3", duration_min=60)).status_code == 201
+
+
+def test_v2_full_day_fleet_events_and_scenario_merge(client, app):
+    """AC-C03 / AC-C04 / AC-D03 / AC-E02: finite fleet, events, closure and merge on the real path."""
+    request = run_request("acc-v2-day", scenario_id="campus-class-day",
+                          algorithm="greedy", duration_min=930)
+    request["options"] = {"auto_dispatch": True}
+    started = client.post(f"{P}/v2/runs", json=request)
+    assert started.status_code == 201, started.text
+    state = started.json()
+    run_id = state["run_id"]
+    assert state["contract_version"] == "1.1.0" and state["v2_schema"] == "1.2.0"
+    assert state["campusFlow"]["autoDispatch"] is True
+    assert state["campusFlow"]["checkIntervalSec"] == 900
+    assert len(state["campusFlow"]["vehicles"]) == 2
+    assert state["campusFlow"]["events"] == []          # no event announced at 07:00
+
+    flow = app.state.v2
+    while flow.state(run_id)["sim_time_sec"] < 33000:
+        flow.advance()
+    mid = client.get(f"{P}/runs/{run_id}/state").json()
+    closure = next(event for event in mid["campusFlow"]["events"] if event["id"] == "event-roadwork")
+    assert closure["status"] == "active"
+    assert set(closure["closed_edge_ids"]) == {"E133", "E134", "E135", "E136", "E137", "E138"}
+
+    previous = {v["id"]: tuple(v["position"]) for v in mid["campusFlow"]["vehicles"]}
+    moved = False
+    for _ in range(60):
+        flow.advance()
+        current = flow.state(run_id)
+        positions = {v["id"]: tuple(v["position"]) for v in current["fleet"]["vehicles"]}
+        if any(positions[vid] != previous[vid] for vid in positions):
+            moved = True
+            break
+        previous = positions
+    assert moved, "调度车位置没有随路线移动"
+
+    while flow.state(run_id)["status"] == "running":
+        flow.advance()
+    final = client.get(f"{P}/runs/{run_id}/state").json()
+    assert final["status"] == "completed" and final["sim_time_sec"] == 55800
+    assert {event["status"] for event in final["campusFlow"]["events"]} == {"ended"}
+    assert final["fleet"]["metrics"]["picked_quantity"] > 0
+    assert final["fleet"]["metrics"]["picked_quantity"] == final["fleet"]["metrics"]["delivered_quantity"]
+    assert final["metrics"]["dispatch_quantity"] == final["fleet"]["metrics"]["picked_quantity"]
+    assert sum(row["unreachable_requests"] for row in final["station_metrics"].values()) > 0
+    assert client.get(f"{P}/runtime").json()["mode"] == "idle"
+    assert app.state.v2.history(run_id)["status"] == "completed"
+
+    merge = {"source_ids": ["morning", "lunch"], "start_minute": 420, "duration_min": 360}
+    preview = client.post(f"{P}/scenarios/merge/preview", json=merge)
+    assert preview.status_code == 200, preview.text
+    body = preview.json()
+    assert body["expected_requests"] > 0 and body["od_demands"]
+    created = client.post(f"{P}/scenarios/merge", json={
+        "id": "acc-v2-merged", "name": "验收合并", **merge,
+        "source_fingerprint": body["source_fingerprint"]})
+    assert created.status_code == 201, created.text
+    assert created.json()["is_preset"] is False
+    assert "acc-v2-merged" in {s["id"] for s in client.get(f"{P}/scenarios").json()["items"]}
 
 
 def test_campus_network_routes_and_scenario_references():
