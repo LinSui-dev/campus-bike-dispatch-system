@@ -47,6 +47,8 @@ def _window_od(od: Mapping[str, Any], start_sec: int, end_sec: int) -> dict[str,
 
 
 def effective_scenario(scenario: Mapping[str, Any], events: list[Mapping[str, Any]], now_sec: int) -> dict:
+    if not any(e.get("kind") == "activity" and is_visible(e, now_sec) for e in events):
+        return scenario        # 没有要叠加的活动：原样使用（下游 forecast 会自行复制）
     sc = copy.deepcopy(dict(scenario))
     for event in sorted(events, key=lambda e: e["id"]):
         if event.get("kind") == "activity" and is_visible(event, now_sec):

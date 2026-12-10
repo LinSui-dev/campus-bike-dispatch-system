@@ -96,10 +96,20 @@ class CampusFlowEngine(Engine):
         state['context']['check_interval_sec']=self.check_interval
         return state
 
+    def _known_scenario(self,now):
+        # 合并后的需求只取决于“此刻已知哪些事件”，按已知事件集合缓存（合并一次约 50 ms）
+        known=tuple(e['id'] for e in self.timeline.events if e['start_sec']<=now or
+                    (e['announced_sec'] is not None and e['announced_sec']<=now))
+        cache=self.__dict__.setdefault('_scenario_cache',{})
+        if known not in cache:
+            cache[known]=self.timeline.scenario(self.config['scenario'],self.duration,known_at=now)
+        # 只读共享：下游（预测、事件叠加）都会先复制再修改
+        return cache[known]
+
     def planner_input(self):
         now=self.now
         return {'state':self.snapshot(),
-                'scenario':self.timeline.scenario(self.config['scenario'],self.duration,known_at=now),
+                'scenario':self._known_scenario(now),
                 'params':deepcopy(self.params),
                 'network':NetworkView(self.network.query,self.timeline,lambda:now,known_at=now)}
 

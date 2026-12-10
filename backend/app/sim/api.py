@@ -170,10 +170,10 @@ def register(application, profile: str) -> None:
 
     @application.get(PREFIX + "/runs/{run_id}")
     def state(run_id: str, request: Request):
-        engine = engine_of(request, run_id)
-        with flow(request).lock:
-            raw = engine.snapshot()
-        return insight.public_state(raw, cfg=runs.configs.get(run_id))
+        if run_id not in flow(request).engines:     # 不取引擎锁：规划进行中也要立即返回
+            raise DomainError("NOT_FOUND", "运行不存在或已重置", status=404)
+        # 画面当前时刻的状态（计算可能略微领先，见 V2RunService.view）
+        return insight.public_state(flow(request).view(run_id), cfg=runs.configs.get(run_id))
 
     @application.post(PREFIX + "/runs/{run_id}/control")
     def control(run_id: str, request: Request, value: dict = Body(...)):
@@ -186,12 +186,12 @@ def register(application, profile: str) -> None:
         elif action not in ("pause", "resume", "stop"):
             raise DomainError("VALIDATION_ERROR", "未知控制命令", status=422)
         f = flow(request)
-        result = f.control(run_id, command)
+        f.control(run_id, command)
         if action == "reset":
             runs.configs.pop(run_id, None)
             runs.logs.pop(run_id, None)
             return {"status": "reset"}
-        return insight.public_state(result, cfg=runs.configs.get(run_id))
+        return insight.public_state(f.view(run_id), cfg=runs.configs.get(run_id))
 
     @application.post(PREFIX + "/runs/{run_id}/step")
     def step(run_id: str, request: Request, value: dict = Body(default={})):
@@ -204,17 +204,19 @@ def register(application, profile: str) -> None:
         with f.lock:
             if engine.status != "paused":
                 raise DomainError("INVALID_STATE", "只能在暂停时单步推进", status=409)
+            shown = f.display.get(run_id)
+            # 有显示缓冲时，计算可能已领先画面几步：先播放已算好的帧，不够再让引擎推进
+            target = (engine.now if shown is None else shown) + steps * engine.step_sec
             engine.status = "running"
             try:
-                for _ in range(steps):
+                while engine.now < target and engine.status == "running":
                     f.advance()
-                    if engine.status != "running":
-                        break
             finally:
                 if engine.status == "running":
                     engine.status = "paused"
-            raw = engine.snapshot()
-        return insight.public_state(raw, cfg=runs.configs.get(run_id))
+            if shown is not None:
+                f.display[run_id] = float(min(target, engine.now))
+        return insight.public_state(f.view(run_id), cfg=runs.configs.get(run_id))
 
     @application.post(PREFIX + "/runs/{run_id}/dispatch")
     def dispatch_now(run_id: str, request: Request):
@@ -289,10 +291,12 @@ def register(application, profile: str) -> None:
         await socket.accept()
 
         def read():
-            with f.lock:
-                if run_id not in f.engines:
-                    return None
-                return insight.public_state(f.engines[run_id].snapshot(), cfg=runs.configs.get(run_id))
+            if run_id not in f.engines:
+                return None
+            try:
+                return insight.public_state(f.view(run_id), cfg=runs.configs.get(run_id))
+            except DomainError:       # 运行刚被重置
+                return None
 
         try:
             current = await asyncio.to_thread(read)

@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import math
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
@@ -126,6 +127,7 @@ class StationBook:
         other._commits = {sid: list(c) for sid, c in self._commits.items()}
         other.hard_pickup = None if self.hard_pickup is None else dict(self.hard_pickup)
         other.hard_dropoff = None if self.hard_dropoff is None else dict(self.hard_dropoff)
+        other._series_cache = self.__dict__.setdefault("_series_cache", {})
         return other
 
     def _checkpoints(self, sid: str, t: int) -> list[int]:
@@ -136,11 +138,47 @@ class StationBook:
     def _delta_until(self, sid: str, t: int) -> int:
         return sum(d for c, d in self._commits[sid] if c <= t)
 
+    def _series(self, sid: str):
+        """(轨迹时刻, 预计库存, 预计空位)；只读，按站缓存并在副本间共享。"""
+        cache = self.__dict__.setdefault("_series_cache", {})
+        hit = cache.get(sid)
+        if hit is None:
+            path = self.forecasts[sid].path
+            cap = self.capacity[sid]
+            hit = ([p[0] for p in path], [p[1] for p in path], [cap - p[1] - p[2] for p in path])
+            cache[sid] = hit
+        return hit
+
+    def _low(self, sid: str, t: int, values: list[float]) -> float:
+        """min over c ∈ {t} ∪ 承诺时刻≥t ∪ 轨迹时刻≥t 的 values(c) + 截至 c 的承诺累计。
+
+        与逐点计算（_checkpoints + stock_at + _delta_until）结果相同：按承诺时刻把 [t, ∞) 切成几段，
+        段内承诺累计不变，只需对轨迹值切片取最小。路线搜索中每次规划要调用上百万次。"""
+        times = self._series(sid)[0]
+        commits = self._commits[sid]
+        delta = sum(d for c, d in commits if c <= t)
+        cuts = sorted({c for c, _ in commits if c > t})
+        low = math.inf
+        start = t
+        n = len(times)
+        for k in range(len(cuts) + 1):
+            i = max(bisect.bisect_right(times, start) - 1, 0)
+            end = bisect.bisect_left(times, cuts[k]) if k < len(cuts) else n
+            seg = min(values[i:max(end, i + 1)])
+            low = min(low, seg + delta)
+            if k < len(cuts):
+                start = cuts[k]
+                delta += sum(d for c, d in commits if c == start)
+        return low
+
     def pickup_limit(self, sid: str, t: int, hard: bool = True) -> int:
         """t 时刻最多能取几辆：之后任何时刻预计库存都不能被取成负数。
         hard=False 用于候车装车：取的是 t 时刻预计已停进来的车，不受执行方“当前库存”上限约束。"""
         fc = self.forecasts[sid]
-        low = min(fc.stock_at(c) + self._delta_until(sid, c) for c in self._checkpoints(sid, t))
+        if fc.path:
+            low = self._low(sid, t, self._series(sid)[1])
+        else:
+            low = min(fc.stock_at(c) + self._delta_until(sid, c) for c in self._checkpoints(sid, t))
         limit = max(0, math.floor(low + EPS))
         return limit if self.hard_pickup is None or not hard else min(limit, self.hard_pickup.get(sid, 0))
 
@@ -148,10 +186,31 @@ class StationBook:
         """t 时刻最多能送几辆：之后任何时刻预计空位都不能被占成负数。"""
         fc = self.forecasts[sid]
         cap = self.capacity[sid]
-        low = min(cap - fc.stock_at(c) - fc.reserved_at(c) - self._delta_until(sid, c)
-                  for c in self._checkpoints(sid, t))
+        if fc.path:
+            # 空位 = cap − 库存 − 预留 − 承诺 → 对 −承诺 取同样的分段最小
+            low = self._low_free(sid, t)
+        else:
+            low = min(cap - fc.stock_at(c) - fc.reserved_at(c) - self._delta_until(sid, c)
+                      for c in self._checkpoints(sid, t))
         limit = max(0, math.floor(low + EPS))
         return limit if self.hard_dropoff is None else min(limit, self.hard_dropoff.get(sid, 0))
+
+    def _low_free(self, sid: str, t: int) -> float:
+        times, _, free = self._series(sid)
+        commits = self._commits[sid]
+        delta = sum(d for c, d in commits if c <= t)
+        cuts = sorted({c for c, _ in commits if c > t})
+        low = math.inf
+        start = t
+        n = len(times)
+        for k in range(len(cuts) + 1):
+            i = max(bisect.bisect_right(times, start) - 1, 0)
+            end = bisect.bisect_left(times, cuts[k]) if k < len(cuts) else n
+            low = min(low, min(free[i:max(end, i + 1)]) - delta)
+            if k < len(cuts):
+                start = cuts[k]
+                delta += sum(d for c, d in commits if c == start)
+        return low
 
     def commit(self, sid: str, t: int, delta: int, staged: bool = False) -> None:
         """delta>0 送入，<0 取走。staged：候车取车，不占执行方的当前库存上限。"""
