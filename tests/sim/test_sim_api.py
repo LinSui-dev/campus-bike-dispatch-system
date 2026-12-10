@@ -106,3 +106,45 @@ def test_compare_two_methods_paired_over_seeds(client):
     assert table[0]["metrics"]["borrow_success_rate"]["n"] == 3
     rate = next(c for c in state["summary"]["comparisons"] if c["metric"] == "borrow_success_rate")
     assert rate["rows"][0]["n"] == 3 and "t_p_holm" in rate["rows"][0]
+
+
+def test_station_settings_edit_create_delete_and_busy_guard(client):
+    view = client.get("/api/sim/stations").json()
+    assert view["summary"]["bikes"] == sum(s["initial_stock"] for s in view["stations"] if s["active"])
+    before = view["summary"]["weekday_trips"]
+    bigger = client.patch("/api/sim/stations/M06", json={"name": "测试楼", "capacity": 80}).json()
+    assert next(s for s in bigger["stations"] if s["id"] == "M06")["name"] == "测试楼"
+    assert bigger["summary"]["class_size"] == view["summary"]["class_size"] + 45
+    assert bigger["summary"]["weekday_trips"] > before            # 教学楼车位变大，人流随之增加
+    assert client.patch("/api/sim/stations/M06", json={"zone": "不存在"}).status_code == 422
+    assert client.patch("/api/sim/stations/M06", json={"x": 1}).status_code == 422
+    assert client.patch("/api/sim/stations/M11", json={"active": True}).status_code == 200
+    m10 = next(s for s in view["stations"] if s["id"] == "M10")
+    created = client.post("/api/sim/stations", json={"x": m10["x"] + 3, "y": m10["y"] + 3, "zone": "宿舍"})
+    assert created.status_code == 201 and any(s["id"] == "U01" for s in created.json()["stations"])
+    assert client.post("/api/sim/stations", json={"x": 1, "y": 1}).status_code == 422
+    assert client.delete("/api/sim/stations/M10").status_code == 422     # 原始站点只能停用
+    assert client.delete("/api/sim/stations/U01").status_code == 200
+    assert client.post("/api/sim/runs", json={"config": {}}).status_code == 201
+    assert client.patch("/api/sim/stations/M06", json={"capacity": 60}).status_code == 409
+
+
+def test_weekday_demand_follows_station_roles_and_capacity():
+    from app.sim import weekday
+    stations = [
+        {"id": "D1", "zone": "宿舍", "campus": "main", "capacity": 100, "active": True},
+        {"id": "T1", "zone": "教学", "campus": "main", "capacity": 50, "active": True},
+        {"id": "T2", "zone": "教学", "campus": "main", "capacity": 100, "active": True},
+        {"id": "C1", "zone": "食堂", "campus": "main", "capacity": 40, "active": True},
+        {"id": "X1", "zone": "办公", "campus": "main", "capacity": 40, "active": True},
+    ]
+    ods = {(o["origin_id"], o["destination_id"]): o for o in weekday.od_demands(stations)}
+    assert not any("X1" in pair for pair in ods)                       # 办公楼不参与通勤
+
+    def morning(dest):    # 07:25–08:00 宿舍 → 教学楼
+        return sum(p["multiplier"] * (p["end_min"] - p["start_min"]) for p in ods["D1", dest]["periods"]
+                   if 25 <= p["start_min"] < 60)
+    assert morning("T2") == pytest.approx(2 * morning("T1"), rel=1e-6)   # 到达量与车位成正比
+    assert morning("T1") == pytest.approx(0.8 * 50, rel=0.05)
+    doubled = [s | {"capacity": s["capacity"] * 2} for s in stations]
+    assert weekday.expected_trips(doubled) == pytest.approx(2 * weekday.expected_trips(stations), rel=1e-6)
