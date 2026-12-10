@@ -68,13 +68,14 @@ const pressing = computed(() => (current.value?.stations ?? []).filter(s => s.de
 </script>
 
 <template>
-  <div v-if="!run" class="empty">开始仿真后，这里会记录每一次调度规划：去哪些站、为什么去、能否赶上。</div>
-  <div v-else-if="!items.length" class="empty">还没有规划。自动调度会在每个检查时刻规划，也可以点“立即规划”。</div>
+  <div v-if="!run" class="empty">开始仿真后显示每次调度规划</div>
+  <div v-else-if="!items.length" class="empty">暂无规划，可点「立即规划」</div>
   <div v-else class="decisions">
     <div class="timeline">
       <button v-for="d in items.slice(0, 40)" :key="d.now_sec" class="tick"
-        :class="{ on: current?.now_sec === d.now_sec, has: d.routes.length, bad: !d.accepted }" @click="choose(d.now_sec)">
-        {{ t(d.now_sec) }}<small>{{ d.routes.length ? d.routes.length + ' 条' : '—' }}</small>
+        :class="{ on: current?.now_sec === d.now_sec, has: d.routes.length, bad: !d.accepted }"
+        :title="d.routes.length ? d.routes.length + ' 条路线' : '无调度'" @click="choose(d.now_sec)">
+        {{ t(d.now_sec) }}<i class="dots"><i v-for="k in Math.min(d.routes.length, 4)" :key="k" /></i>
       </button>
     </div>
     <label class="follow"><input v-model="followLatest" type="checkbox" />跟随最新</label>
@@ -82,7 +83,7 @@ const pressing = computed(() => (current.value?.stations ?? []).filter(s => s.de
     <template v-if="current">
       <h3>{{ t(current.now_sec) }} 的规划</h3>
       <p v-if="!current.accepted" class="error">执行方拒绝：{{ current.error }}</p>
-      <p v-if="!current.routes.length" class="hint">本次没有需要调度的站点（或没有可用车辆）。</p>
+      <p v-if="!current.routes.length" class="hint">本次无需调度</p>
 
       <div v-for="r in current.routes" :key="r.vehicle_id" class="route-card" :style="{ '--c': colorOf(r.vehicle_id, ids) }">
         <header><b>{{ r.vehicle_id }}</b><span>从 {{ stationName(r.start_station_id) }} · {{ t(r.start_sec) }} 出发</span></header>
@@ -101,10 +102,9 @@ const pressing = computed(() => (current.value?.stations ?? []).filter(s => s.de
         </table></div>
       </div>
 
-      <div v-if="unmet.length" class="unassigned">
+      <div v-if="unmet.length" class="unassigned" title="车辆不够、赶不及，或超过单次取车上限">
         <b class="bad">没能补上的缺口：</b>
         <span v-for="u in unmet" :key="u.station_id">{{ stationName(u.station_id) }} 缺 {{ u.quantity }}</span>
-        <small>（车辆不够、赶不及，或超过单次取车上限）</small>
       </div>
 
       <h4>目标函数分项</h4>
@@ -113,17 +113,16 @@ const pressing = computed(() => (current.value?.stations ?? []).filter(s => s.de
       </div>
 
       <template v-if="alnsOption">
-        <h4>ALNS 搜索过程</h4>
-        <p class="explain">
-          从最近邻的解出发，每轮随机“拆掉一部分停靠点再重新插入”，按模拟退火决定是否接受。
-          共 {{ current.search!.iterations }} 轮，目标值 {{ num(current.search!.baseline_cost, 1) }} → {{ num(current.search!.best_cost, 1) }}
-          <b v-if="improvement && improvement > 0">（改进 {{ num(improvement * 100, 1) }}%）</b>
-          <template v-else>（未找到更优解，沿用最近邻）</template>。
+        <h4 title="从最近邻解出发，每轮拆掉部分停靠点再重新插入，按模拟退火决定是否接受">ALNS 搜索过程</h4>
+        <p class="stat-line">
+          <span>{{ current.search!.iterations }} 轮</span>
+          <span>{{ num(current.search!.baseline_cost, 1) }} → <b>{{ num(current.search!.best_cost, 1) }}</b></span>
+          <b v-if="improvement && improvement > 0" class="good">−{{ num(improvement * 100, 1) }}%</b>
+          <span v-else class="muted">沿用最近邻</span>
         </p>
         <EChart :option="alnsOption" :height="170" />
-        <div class="weights">
+        <div class="weights" title="算子最终权重：效果越好的算子越常被选中">
           <span v-for="[name, w] in weights" :key="name">{{ name }} <b>{{ num(w, 2) }}</b></span>
-          <small>算子最终权重：效果越好的算子越常被选中</small>
         </div>
       </template>
 

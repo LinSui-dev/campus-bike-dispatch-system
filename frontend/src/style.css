@@ -61,7 +61,7 @@ small { color: var(--muted); }
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { height: 56px; display: flex; align-items: center; gap: 28px; padding: 0 20px; background: var(--paper); border-bottom: 1px solid var(--line); flex: none; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand .logo { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 17px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.brand .logo { width: 32px; height: 32px; display: block; filter: drop-shadow(0 2px 4px rgba(37, 99, 235, .25)); }
 .brand b { font-size: 15px; white-space: nowrap; letter-spacing: -.01em; }
 .brand small { font-size: 12px; white-space: nowrap; }
 .topbar nav { display: flex; gap: 2px; padding: 3px; background: var(--soft-2); border-radius: 10px; }
@@ -271,3 +271,22 @@ table.compact td:first-child { white-space: normal; min-width: 84px; }
 .tl-axis span { position: absolute; top: 2px; transform: translateX(-50%); }
 .replay-badge { position: absolute; left: 50%; transform: translateX(-50%); top: 12px; z-index: 600; background: var(--bad); color: #fff; font-weight: 700; padding: 4px 14px; border-radius: 999px; box-shadow: var(--shadow-float); font-size: 13px; pointer-events: none; white-space: nowrap; }
 .replay-badge small { font-weight: 400; opacity: .85; margin-left: 4px; color: #fff; }
+
+/* 精简版：单位、状态、统计行等小部件 */
+i.unit { font-style: normal; font-size: .62em; font-weight: 500; color: var(--faint); margin-left: 3px; letter-spacing: 0; }
+.field .label i.unit { font-size: 11.5px; margin-left: 5px; }
+th i.unit { font-size: 10.5px; }
+.status { align-self: flex-start; margin-top: 3px; font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 8px; border-radius: 999px; background: var(--soft-2); color: var(--muted); }
+.status.running { background: var(--good-soft); color: var(--good); }
+.status.paused { background: var(--warn-soft); color: var(--warn); }
+.status.aborted { background: var(--bad-soft); color: var(--bad); }
+.tl-row .spacer { flex: 1; min-width: 0; }
+.tick { flex-direction: row; gap: 5px; padding: 5px 10px; }
+.tick .dots { display: flex; gap: 2px; }
+.tick .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.tick.on .dots i { background: #93c5fd; }
+.stat-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 2px 0 6px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.lead { margin: 2px 0 10px; color: var(--ink-2); font-size: 13.5px; }
+.base-chip { display: inline-block; font-size: 12.5px; color: var(--ink-2); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
+.tag { margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
+.intro h2 { font-size: 15px; }

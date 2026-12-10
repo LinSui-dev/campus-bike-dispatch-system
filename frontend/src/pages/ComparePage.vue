@@ -141,11 +141,9 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
   <div class="compare-page">
     <section class="panel setup-panel">
       <h2>算法对比实验</h2>
-      <p class="explain"><b>这个页面用来得出论文里的结论</b>，例如“ALNS 比最近邻显著更好吗”“加一辆调度车能提升多少”。
-        仿真页跑一次只是一个随机样本，偶然性很大；这里在后台把每个方案用多组随机种子各跑一整天（不显示动画），
-        再给出均值、95% 置信区间和显著性检验。<br />
-        做法：以“仿真”页当前的配置为基础（{{ baseSummary }}），只改变下面选的一个因素。同一种子下各方案面对<b>完全相同的用户需求</b>，
-        所以可以逐种子配对比较。一次全天仿真约需半分钟到一分钟，任务会占满多个 CPU 核，同一时间只能运行一个。</p>
+      <p class="lead" title="每个方案用多组随机种子各跑一整天，同一种子下需求完全相同，可逐种子配对比较；同一时间只能运行一个任务">
+        以仿真页当前配置为基础，只改变一个因素，多种子批量运行后做显著性检验。</p>
+      <div class="base-chip">基础配置 · {{ baseSummary }}</div>
       <div class="row">
         <label class="field"><span class="label">比较什么</span>
           <select v-model="dimId"><option v-for="d in dims" :key="d.id" :value="d.id">{{ d.label }}</option></select>
@@ -159,9 +157,9 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
           <input type="checkbox" :checked="chosen.has(String(v.value))" @change="toggle(v.value)" />{{ v.label }}
         </label>
       </div>
-      <p class="hint">第一个勾选的方案作为基准，其余方案都与它配对比较。共 {{ chosen.size * seeds }} 次全天仿真，多进程并行。</p>
       <div class="row">
-        <button class="primary" :disabled="active || starting" @click="run">{{ starting ? '提交中…' : '开始对比' }}</button>
+        <button class="primary" :disabled="active || starting" title="第一个勾选的方案作为基准，其余方案与它配对比较" @click="run">
+          {{ starting ? '提交中…' : `开始对比 · ${chosen.size * seeds} 次仿真` }}</button>
         <button v-if="active" class="ghost danger" @click="cancel">取消任务</button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
@@ -174,14 +172,14 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
 
     <section v-if="summary" class="panel">
       <div class="row between">
-        <h3>结果<small v-if="job?.partial">（运行中，以下为已完成 {{ job.done }} 次的部分结果）</small></h3>
+        <h3>结果<span v-if="job?.partial" class="tag">部分结果 {{ job.done }} 次</span></h3>
         <select v-model="metric">
           <option v-for="(info, key) in summary.metrics" :key="key" :value="key">{{ info.label }}（{{ info.higher_better ? '越高越好' : '越低越好' }}）</option>
         </select>
       </div>
       <EChart v-if="chartOption" :option="chartOption" :height="260" />
-      <table>
-        <thead><tr><th>方案</th><th v-for="(info, key) in summary.metrics" :key="key">{{ info.label }}<small>（{{ info.unit }}）</small></th></tr></thead>
+      <table title="方括号为 95% 置信区间（t 分布）">
+        <thead><tr><th>方案</th><th v-for="(info, key) in summary.metrics" :key="key">{{ info.label }}<i class="unit">{{ info.unit }}</i></th></tr></thead>
         <tbody>
           <tr v-for="row in summary.table" :key="row.index">
             <td><b>{{ row.label }}</b></td>
@@ -194,11 +192,10 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
           </tr>
         </tbody>
       </table>
-      <p class="hint">方括号为 95% 置信区间（t 分布）。</p>
 
       <template v-if="comparison && comparison.rows.length">
         <h3>配对比较：{{ metricInfo?.label }}，相对基准「{{ comparison.baseline }}」</h3>
-        <table>
+        <table title="更好 / 持平 / 更差为逐种子比较次数；p 值经 Holm 校正，小于 0.05 视为显著">
           <thead><tr><th>方案</th><th>差值均值 [95% CI]</th><th>更好 / 持平 / 更差</th><th>配对 t 检验 p（Holm）</th><th>Wilcoxon p（Holm）</th><th>结论</th></tr></thead>
           <tbody>
             <tr v-for="r in comparison.rows" :key="r.variant">
@@ -214,7 +211,6 @@ const sig = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? '
             </tr>
           </tbody>
         </table>
-        <p class="hint">“更好 / 持平 / 更差”是逐种子比较的次数；p 值经 Holm 方法校正多重比较，小于 0.05 视为显著。</p>
       </template>
     </section>
   </div>

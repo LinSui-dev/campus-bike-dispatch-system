@@ -73,11 +73,11 @@ function remove(id: string) { apply(() => api.deleteStation(id), id) }
   <div v-if="sim.setup" class="stations-page">
     <section class="stage">
       <div class="station-summary" v-if="view">
-        <div><span>启用站点</span><b>{{ view.summary.active }}</b><small>共 {{ view.stations.length }} 个</small></div>
-        <div><span>单车总数</span><b>{{ view.summary.bikes }}</b><small>= 各站早 7 点库存之和</small></div>
+        <div><span>启用站点</span><b>{{ view.summary.active }}<i class="unit">/ {{ view.stations.length }}</i></b></div>
+        <div title="各站早 7 点库存之和"><span>单车总数</span><b>{{ view.summary.bikes }}</b></div>
         <div><span>车位总数</span><b>{{ view.summary.docks }}</b></div>
-        <div><span>教学楼车位</span><b>{{ view.summary.class_size }}</b><small>决定每节课的人流规模</small></div>
-        <div><span>工作日预计骑行</span><b>{{ view.summary.weekday_trips }}</b><small>次 / 天（需求强度 1×）</small></div>
+        <div title="决定每节课的人流规模"><span>教学楼车位</span><b>{{ view.summary.class_size }}</b></div>
+        <div title="需求强度 1× 时"><span>工作日骑行</span><b>{{ view.summary.weekday_trips }}<i class="unit">次/天</i></b></div>
       </div>
       <div class="map-wrap">
         <SimMap :width="sim.setup.map.width" :height="sim.setup.map.height" :image-url="sim.setup.map.image_url"
@@ -92,12 +92,10 @@ function remove(id: string) { apply(() => api.deleteStation(id), id) }
     </section>
     <aside class="side station-side">
       <header class="row between">
-        <h2>站点设置</h2>
+        <h2 title="工作日需求由站点属性和车位数自动生成；早 7 点库存是仿真开始时的车辆分布">站点设置</h2>
         <select v-model="filter"><option value="all">全部</option><option value="active">已启用</option><option value="inactive">未启用</option></select>
       </header>
-      <p class="explain">工作日需求由站点属性和车位数自动生成：改属性、车位或启用新站点，人流随之变化。
-        “早 7 点库存”是仿真开始时的车辆分布，合计即单车总数。</p>
-      <p v-if="busy" class="error">仿真占用中：请先在仿真页点「重置」，再修改站点。</p>
+      <p v-if="busy" class="error">仿真占用中，请先在仿真页重置</p>
       <p v-if="error" class="error">{{ error }}</p>
       <div class="scroll">
         <table class="station-table">
@@ -105,8 +103,8 @@ function remove(id: string) { apply(() => api.deleteStation(id), id) }
           <tbody>
             <tr v-for="s in rows" :key="s.id" :class="{ off: !s.active, on: s.id === selected, saving: saving === s.id }" @click="selected = s.id">
               <td><input type="checkbox" :checked="s.active" :disabled="busy" @change="patch(s.id, 'active', ($event.target as HTMLInputElement).checked)" /></td>
-              <td><input class="name" :value="s.name" :disabled="busy" @change="patch(s.id, 'name', ($event.target as HTMLInputElement).value)" />
-                <small>{{ s.id }} · {{ s.campus === 'main' ? '主校区' : '东校区' }}</small></td>
+              <td><input class="name" :value="s.name" :disabled="busy" :title="`${s.id} · ${s.campus === 'main' ? '主校区' : '东校区'}`"
+                @change="patch(s.id, 'name', ($event.target as HTMLInputElement).value)" /></td>
               <td><select :value="s.zone" :disabled="busy" :style="{ borderLeft: '4px solid ' + zoneColor(s.zone) }" :title="ZONE_NOTE[s.zone]"
                   @change="patch(s.id, 'zone', ($event.target as HTMLSelectElement).value)">
                   <option v-for="z in view?.zones" :key="z" :value="z">{{ z }}</option></select></td>
@@ -117,7 +115,6 @@ function remove(id: string) { apply(() => api.deleteStation(id), id) }
           </tbody>
         </table>
       </div>
-      <p class="hint">属性说明：<span v-for="(note, z) in ZONE_NOTE" :key="z"><b :style="{ color: zoneColor(z) }">{{ z }}</b> {{ note }}；</span></p>
     </aside>
   </div>
   <div v-else class="loading">{{ sim.error || '正在连接后端…' }}</div>

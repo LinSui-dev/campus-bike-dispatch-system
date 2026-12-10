@@ -27,16 +27,15 @@ watch(() => sim.selected, id => { if (id) tab.value = 'station' })
     <section class="stage">
       <RunBar v-if="sim.run" />
       <div v-else class="intro">
-        <h2>校园共享单车调度仿真</h2>
-        <p>在左侧设置需求、调度车队和调度策略，然后开始仿真。仿真会按真实时钟推进一天：
-          用户借还车按需求随机发生，调度系统每隔一段时间预测各站未来的缺车和满站，规划调度车的取送路线。</p>
+        <h2>准备就绪</h2>
+        <p>在左侧设置需求、车队和调度策略，点「开始仿真」。</p>
       </div>
       <SimMap :width="sim.setup.map.width" :height="sim.setup.map.height" :image-url="sim.setup.map.image_url"
         :profile="sim.setup.map.profile" :roads="sim.setup.roads.edges" :stations="stations"
         :vehicles="view?.vehicles ?? []" :routes="view?.routes ?? []" :events="view?.events ?? []"
         :selected="sim.selected" :heat="heat" :heat-mode="sim.heatMode" @select="select">
         <div v-if="sim.run && sim.replay != null" class="replay-badge">
-          回看 {{ clock(sim.run.start_minute, sim.frame?.sim_time_sec ?? sim.replay) }}<small>（实时 {{ clock(sim.run.start_minute, sim.run.sim_time_sec) }}）</small>
+          回看 {{ clock(sim.run.start_minute, sim.frame?.sim_time_sec ?? sim.replay) }}
         </div>
       </SimMap>
       <Timeline v-if="sim.run" />

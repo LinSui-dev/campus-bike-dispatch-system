@@ -27,14 +27,6 @@ function update(f: Field, raw: string | boolean) {
   const n = Number(raw)
   if (raw !== '' && Number.isFinite(n)) setPath(sim.config, f.path, f.type === 'int' ? Math.round(n) : n)
 }
-const scenarioInfo = computed(() => {
-  const f = groups.value[0]?.fields.find(x => x.path === 'scenario_id')
-  const o = f?.options?.find(x => x.value === getPath(sim.config, 'scenario_id'))
-  if (!o || o.start_minute == null || o.duration_min == null) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const t = (m: number) => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60)
-  return `${t(o.start_minute)}–${t(o.start_minute + o.duration_min)}，共 ${o.duration_min} 分钟`
-})
 </script>
 
 <template>
@@ -43,7 +35,7 @@ const scenarioInfo = computed(() => {
       <h2>运行配置</h2>
       <button class="ghost small" :disabled="props.locked" @click="resetConfig">恢复默认</button>
     </header>
-    <p v-if="props.locked" class="hint">运行中配置已锁定，重置后可修改。</p>
+    <p v-if="props.locked" class="hint">运行中已锁定，重置后可改</p>
     <section v-for="g in groups" :key="g.id" class="group">
       <button class="group-head" @click="open[g.id] = !open[g.id]">
         <span>{{ g.label }}</span><span class="chev">{{ open[g.id] ? '−' : '+' }}</span>
@@ -57,7 +49,7 @@ const scenarioInfo = computed(() => {
               <span>{{ f.label }}</span>
             </template>
             <template v-else>
-              <span class="label">{{ f.label }}<small v-if="f.unit">（{{ f.unit }}）</small></span>
+              <span class="label">{{ f.label }}<i v-if="f.unit" class="unit">{{ f.unit }}</i></span>
               <select v-if="f.type === 'choice'" :value="String(value(f))" :disabled="props.locked"
                 @change="update(f, ($event.target as HTMLSelectElement).value)">
                 <option v-for="o in f.options" :key="String(o.value)" :value="String(o.value)">{{ o.label }}</option>
@@ -70,10 +62,8 @@ const scenarioInfo = computed(() => {
               <input v-else type="number" :min="f.min" :max="f.max" :step="f.step" :value="value(f) as number" :disabled="props.locked"
                 @change="update(f, ($event.target as HTMLInputElement).value)" />
             </template>
-            <small v-if="f.help && f.type !== 'bool'" class="help">{{ f.help }}</small>
           </label>
         </template>
-        <p v-if="g.id === 'demand' && scenarioInfo" class="hint">{{ scenarioInfo }}</p>
       </div>
     </section>
     <button class="primary wide" :disabled="props.locked || sim.busy || !sim.setup" @click="start">开始仿真</button>

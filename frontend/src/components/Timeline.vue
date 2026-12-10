@@ -24,7 +24,7 @@ function drag(e: MouseEvent) { if (e.buttons === 1) clickTrack(e) }
 <template>
   <div class="replay-bar">
     <div class="tl-row">
-      <label>热力图
+      <label :title="help">热力图
         <select v-model="sim.heatMode">
           <option v-for="m in HEAT_MODES" :key="m.value" :value="m.value">{{ m.label }}</option>
         </select>
@@ -32,7 +32,7 @@ function drag(e: MouseEvent) { if (e.buttons === 1) clickTrack(e) }
       <select v-if="sim.heatMode === 'demand' || sim.heatMode === 'unmet'" v-model.number="sim.heatWindow">
         <option v-for="w in HEAT_WINDOWS" :key="w.value" :value="w.value">{{ w.label }}</option>
       </select>
-      <small class="muted ellipsis" :title="help">{{ help }}</small>
+      <span class="spacer" />
       <button v-if="!sim.playing" title="从当前回看位置（或当天开始）按时间顺序播放" @click="play">▶&nbsp;回放</button>
       <button v-else @click="stopPlay">⏸&nbsp;暂停</button>
       <select v-model.number="sim.playSpeed" title="回放速度">

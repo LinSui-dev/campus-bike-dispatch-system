@@ -15,8 +15,8 @@ const m = computed(() => run.value.metrics)
 <template>
   <div class="runbar">
     <div class="clock">
-      <time>{{ clock(run.start_minute, run.sim_time_sec) }}</time>
-      <small>{{ run.scenario_name }} · {{ statusText[run.status] }}</small>
+      <time :title="run.scenario_name">{{ clock(run.start_minute, run.sim_time_sec) }}</time>
+      <span class="status" :class="run.status">{{ statusText[run.status] }}</span>
     </div>
     <div class="progress"><i :style="{ width: progress * 100 + '%' }" /></div>
     <div class="controls">
@@ -34,18 +34,17 @@ const m = computed(() => run.value.metrics)
     </div>
   </div>
   <div class="kpis">
-    <div><span>借车成功率</span><b>{{ pct(m.borrow_success_rate) }}</b><small>{{ m.borrow_success }} / {{ m.requests }}</small></div>
-    <div><span>借车失败</span><b class="bad">{{ m.borrow_failed }}</b><small>次</small></div>
-    <div><span>缺车时长</span><b>{{ num(m.shortage_station_min, 0) }}</b><small>站·分钟</small></div>
-    <div><span>满站时长</span><b>{{ num(m.full_station_min, 0) }}</b><small>站·分钟</small></div>
-    <div><span>调度搬运</span><b>{{ m.picked }}</b><small>辆 · {{ num(m.fleet_km, 1) }} km</small></div>
-    <div><span>车队利用率</span><b>{{ pct(m.fleet_utilization, 0) }}</b><small>排队 {{ run.queue }} 条</small></div>
-    <div><span>骑行中</span><b>{{ run.bikes.riding }}</b><small>共 {{ run.bikes.total }} 辆单车</small></div>
+    <div :title="`成功 ${m.borrow_success} / 请求 ${m.requests}`"><span>借车成功率</span><b>{{ pct(m.borrow_success_rate) }}</b></div>
+    <div><span>借车失败</span><b class="bad">{{ m.borrow_failed }}<i class="unit">次</i></b></div>
+    <div title="站·分钟"><span>缺车时长</span><b>{{ num(m.shortage_station_min, 0) }}<i class="unit">站·分</i></b></div>
+    <div title="站·分钟"><span>满站时长</span><b>{{ num(m.full_station_min, 0) }}<i class="unit">站·分</i></b></div>
+    <div :title="`行驶 ${num(m.fleet_km, 1)} km`"><span>调度搬运</span><b>{{ m.picked }}<i class="unit">辆</i></b></div>
+    <div :title="`排队 ${run.queue} 条`"><span>车队利用率</span><b>{{ pct(m.fleet_utilization, 0) }}</b></div>
+    <div :title="`共 ${run.bikes.total} 辆单车`"><span>骑行中</span><b>{{ run.bikes.riding }}<i class="unit">辆</i></b></div>
   </div>
   <div v-if="active.length" class="event-strip">
-    <span v-for="e in active" :key="e.id" class="event" :class="e.status">
-      {{ e.status === 'active' ? '进行中' : '已公告' }} · {{ eventName[e.id] ?? e.id }}
-      <small>{{ clock(run.start_minute, e.start_sec) }}–{{ clock(run.start_minute, e.end_sec) }}</small>
+    <span v-for="e in active" :key="e.id" class="event" :class="e.status" :title="e.status === 'active' ? '进行中' : '已公告，尚未开始'">
+      {{ eventName[e.id] ?? e.id }} · {{ clock(run.start_minute, e.start_sec) }}–{{ clock(run.start_minute, e.end_sec) }}
     </span>
   </div>
 </template>

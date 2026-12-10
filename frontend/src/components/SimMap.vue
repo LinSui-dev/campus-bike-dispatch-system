@@ -233,7 +233,7 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
     </div>
     <div v-if="editing" class="map-legend">
       <span v-for="(c, z) in ZONE_COLORS" :key="z"><i :style="{ background: c }" />{{ z }}</span>
-      <span><i style="background:#94a3b8;opacity:.5" />未启用</span><span>数字 = 车位数</span>
+      <span title="圆圈数字 = 车位数"><i style="background:#94a3b8;opacity:.5" />未启用</span>
     </div>
     <div v-else-if="heat" class="map-legend heat-legend">
       <template v-if="heat.twoTone">
@@ -243,8 +243,7 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
           {{ heatMode === 'risk' ? '预计停满溢出' : '满站还不进' }}</span>
       </template>
       <span v-else><i class="ramp" :style="{ background: `linear-gradient(90deg, ${PALETTES.warm.join(',')})` }" />借车 + 还车次数</span>
-      <span>最深色 ≈ {{ num(heat.ref, 0) }} {{ heatMode === 'risk' ? '辆' : '次' }}</span>
-      <span>圆圈数字 = 当前库存</span>
+      <span class="muted">最深 ≈ {{ num(heat.ref, 0) }} {{ heatMode === 'risk' ? '辆' : '次' }}</span>
     </div>
     <div v-else class="map-legend">
       <span><i style="background:#dc2626" />缺车</span><span><i style="background:#f59e0b" />偏少</span>

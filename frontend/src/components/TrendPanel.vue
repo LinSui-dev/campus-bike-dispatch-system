@@ -29,7 +29,7 @@ const cargoOption = computed(() => ({
 </script>
 
 <template>
-  <div v-if="!sim.series" class="empty">开始仿真后显示全天趋势。</div>
+  <div v-if="!sim.series" class="empty">开始仿真后显示</div>
   <div v-else class="trends">
     <h4>累计借车成功率</h4><EChart :option="rateOption" :height="170" />
     <h4>空站数与忙碌调度车</h4><EChart :option="stationOption" :height="170" />

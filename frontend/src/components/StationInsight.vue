@@ -61,8 +61,8 @@ const historyOption = computed(() => {
 </script>
 
 <template>
-  <div v-if="!sim.selected" class="empty">在地图上点击一个站点，查看它的预测与最优库存。</div>
-  <div v-else-if="!ins" class="empty">{{ run ? '计算中…' : '开始仿真后可查看站点的预测与最优库存。' }}</div>
+  <div v-if="!sim.selected" class="empty">点击地图上的站点查看分析</div>
+  <div v-else-if="!ins" class="empty">{{ run ? '计算中…' : '开始仿真后可查看' }}</div>
   <div v-else class="insight">
     <h3>{{ ins.name }}</h3>
     <div class="facts">
@@ -74,18 +74,17 @@ const historyOption = computed(() => {
       <div><span>累计缺车</span><b>{{ num(ins.shortage_min, 0) }} 分钟</b></div>
     </div>
 
-    <h4>生灭过程：库存与不满意度 F(x)</h4>
-    <p v-if="ins.expected_borrow + ins.expected_return < 0.05" class="explain">
-      未来 {{ minutes }} 分钟内这个站几乎没有借还需求，任何库存的不满意度都接近 0，不需要调度。
-    </p>
-    <p v-else class="explain">
-      把借车、还车看作随机到达，F(x) 是从库存 x 出发、未来 {{ minutes }} 分钟内<b>预计借不到车 + 还不进车</b>的次数。
-      最优库存 <b>x* = {{ ins.optimal }}</b>，不满意度不超过最小值 + {{ ins.tolerance }} 的
-      <b>[{{ ins.interval[0] }}, {{ ins.interval[1] }}]</b> 都可接受；当前 {{ ins.stock }} 辆时
-      F = {{ num(ins.unsatisfaction_now, 2) }}（最优 {{ num(ins.unsatisfaction_best, 2) }}）。
-      <template v-if="ins.stock < ins.interval[0]">需要<b class="bad">补 {{ ins.interval[0] - ins.stock }} 辆</b>。</template>
-      <template v-else-if="ins.stock > ins.interval[1]">可以<b class="warn">取走 {{ ins.stock - ins.interval[1] }} 辆</b>。</template>
-      <template v-else>当前库存在可接受区间内。</template>
+    <h4 :title="`F(x)：从库存 x 出发、未来 ${minutes} 分钟内预计借不到车 + 还不进车的次数；不超过最小值 + ${ins.tolerance} 的区间都可接受`">生灭过程：不满意度 F(x)</h4>
+    <p class="stat-line">
+      <template v-if="ins.expected_borrow + ins.expected_return < 0.05"><span class="muted">几乎无借还需求，无需调度</span></template>
+      <template v-else>
+        <span>最优 <b>{{ ins.optimal }}</b></span>
+        <span>可接受 <b>{{ ins.interval[0] }}–{{ ins.interval[1] }}</b></span>
+        <span :title="`当前 F = ${num(ins.unsatisfaction_now, 2)}，最优 ${num(ins.unsatisfaction_best, 2)}`">F <b>{{ num(ins.unsatisfaction_now, 2) }}</b></span>
+        <b v-if="ins.stock < ins.interval[0]" class="bad">补 {{ ins.interval[0] - ins.stock }} 辆</b>
+        <b v-else-if="ins.stock > ins.interval[1]" class="warn">取 {{ ins.stock - ins.interval[1] }} 辆</b>
+        <b v-else class="good">库存合适</b>
+      </template>
     </p>
     <EChart :option="fOption" :height="200" />
 
