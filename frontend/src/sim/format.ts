@@ -28,12 +28,12 @@ export const eventName: Record<string, string> = {
 
 /** 站点库存占比 → 颜色（缺车红、偏少橙、正常绿、偏满蓝、满站紫）。热力图后续按参考项目重做。 */
 export function stockColor(stock: number, capacity: number) {
-  if (stock <= 0) return '#dc2626'
+  if (stock <= 0) return '#ef4444'
   const r = stock / capacity
-  if (r >= 1) return '#7c3aed'
+  if (r >= 1) return '#8b5cf6'
   if (r < 0.2) return '#f59e0b'
   if (r > 0.85) return '#3b82f6'
-  return '#16a34a'
+  return '#10b981'
 }
 
 const VEHICLE_COLORS = ['#7c3aed', '#ea580c', '#0d9488', '#db2777', '#334155', '#ca8a04']

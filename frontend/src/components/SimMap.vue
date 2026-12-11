@@ -228,8 +228,18 @@ onMounted(() => {
   })
   const asset = (file: string) => new URL(file, new URL(props.imageUrl, location.href)).href
   const base = props.profile === 'campus' ? asset('campus-map.svg') : props.imageUrl
-  L.imageOverlay(base, bounds(), { className: 'map-base' }).addTo(map)
-  if (props.profile === 'campus') L.imageOverlay(asset('campus-map-labels.svg'), bounds(), { opacity: 0.85 }).addTo(map)
+  const padX = props.width
+  const padY = 1800 * props.height / 1265
+  const artworkBounds = props.profile === 'campus'
+    ? L.latLngBounds([-padY, -padX], [props.height + 2 * padY, props.width + padX])
+    : bounds()
+  L.imageOverlay(base, artworkBounds, { className: 'map-base' }).addTo(map)
+  if (props.profile === 'campus') {
+    el.value!.classList.add('campus-canvas')
+    const detail = L.imageOverlay(asset('campus-map-labels.svg'), artworkBounds, { className: 'map-base', opacity: 0 }).addTo(map)
+    const syncLabels = () => detail.setOpacity(map.getZoom() >= map.getMinZoom() + 0.9 ? 1 : 0)
+    map.on('zoomend zoomlevelschange', syncLabels)
+  }
   heatLayer = new HeatLayer(props.width * 0.1).addTo(map)
   roadLayer = L.layerGroup().addTo(map)
   eventLayer = L.layerGroup().addTo(map)
