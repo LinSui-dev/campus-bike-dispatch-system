@@ -39,7 +39,8 @@ const inset = computed<[number, number, number, number]>(() => {
   const gap = narrow ? 10 : 12
   const left = leftOpen.value ? (narrow ? 264 : 300) : 0
   const right = rightOpen.value ? (narrow ? 360 : 400) : 0
-  return [0, right + gap, sim.run ? 104 : 0, left + gap]
+  // 顶部：运行条 + 指标（或“准备就绪”卡片）；底部：时间轴
+  return [sim.run ? 150 : 80, right + gap, sim.run ? 104 : 0, left + gap]
 })
 
 /** 准备就绪卡片上的当前配置摘要 */

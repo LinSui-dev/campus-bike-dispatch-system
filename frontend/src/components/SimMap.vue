@@ -43,26 +43,32 @@ const bounds = () => L.latLngBounds([0, 0], [props.height, props.width])
 const stationById = computed(() => new Map(props.stations.map(s => [s.id, s])))
 const closed = computed(() => new Set(props.events.filter(e => e.status === 'active').flatMap(e => e.closed_edge_ids)))
 
-/** 底图刚好铺满容器的缩放级别（再缩小就会露出底图外的空白）。 */
-const coverZoom = () => map.getBoundsZoom(bounds(), true)
-/** 底图范围向外扩出被面板遮住的边距（按当前缩放换算成底图单位）。 */
+/** 整张底图恰好放进未被面板遮住区域的缩放级别（四周留一点边）；这也是最小缩放。 */
+function fullZoom() {
+  const [t, r, b, l] = props.inset ?? [0, 0, 0, 0]
+  const m = t || r || b || l ? 12 : 0
+  // getBoundsZoom 会被当前 minZoom 截住：先放开下限再算，否则窗口变小后无法缩到整图
+  map.options.minZoom = -10
+  return map.getBoundsZoom(bounds(), false, L.point(l + r + m * 2, t + b + m * 2))
+}
+/** 底图范围向外扩出被面板遮住的边距（按当前缩放换算成底图单位），底图边缘可拖出面板。 */
 function limitBounds() {
   const [t, r, b, l] = props.inset ?? [0, 0, 0, 0]
   const k = 1 / map.getZoomScale(map.getZoom(), 0)
   return L.latLngBounds([-b * k, -l * k], [props.height + t * k, props.width + r * k])
 }
-/** 最小缩放 = 铺满；视野始终限制在底图（含遮挡边距）范围内。 */
+/** 最小缩放 = 能看到整张底图；视野限制在底图（含遮挡边距）范围内。 */
 function applyLimits() {
-  const z = coverZoom()
+  const z = fullZoom()
   map.setMinZoom(z)
   if (map.getZoom() < z) map.setZoom(z, { animate: false })
   map.setMaxBounds(limitBounds())
   map.panInsideBounds(limitBounds(), { animate: false })
 }
-/** 全图：地图框与底图同比例，铺满即完整显示整张底图。 */
+/** 全图：整张底图显示在未遮挡区域中央。 */
 function fit() {
   map.invalidateSize({ animate: false })     // Leaflet 缓存容器尺寸：先刷新，否则按旧尺寸计算会裁掉边缘
-  const z = coverZoom()
+  const z = fullZoom()
   map.setMinZoom(z)
   map.setView(bounds().getCenter(), z, { animate: false })
   map.setMaxBounds(limitBounds())
