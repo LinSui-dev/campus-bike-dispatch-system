@@ -15,6 +15,8 @@ const props = defineProps<{
   editing?: boolean; placing?: boolean
   /** 热力图：每站两个通道的数值与参考最大值 */
   heat?: HeatValues | null; heatMode?: HeatMode
+  /** 被浮动面板遮住的边距（像素，上右下左）：允许把底图边缘拖进未遮挡区域，全图时居中到未遮挡区域 */
+  inset?: [number, number, number, number]
 }>()
 const emit = defineEmits<{ select: [id: string | null]; place: [point: Point] }>()
 
@@ -40,12 +42,19 @@ const closed = computed(() => new Set(props.events.filter(e => e.status === 'act
 
 /** 底图刚好铺满容器的缩放级别（再缩小就会露出底图外的空白）。 */
 const coverZoom = () => map.getBoundsZoom(bounds(), true)
-/** 最小缩放 = 铺满；视野始终限制在底图范围内。 */
+/** 底图范围向外扩出被面板遮住的边距（按当前缩放换算成底图单位）。 */
+function limitBounds() {
+  const [t, r, b, l] = props.inset ?? [0, 0, 0, 0]
+  const k = 1 / map.getZoomScale(map.getZoom(), 0)
+  return L.latLngBounds([-b * k, -l * k], [props.height + t * k, props.width + r * k])
+}
+/** 最小缩放 = 铺满；视野始终限制在底图（含遮挡边距）范围内。 */
 function applyLimits() {
   const z = coverZoom()
   map.setMinZoom(z)
   if (map.getZoom() < z) map.setZoom(z, { animate: false })
-  map.panInsideBounds(bounds(), { animate: false })
+  map.setMaxBounds(limitBounds())
+  map.panInsideBounds(limitBounds(), { animate: false })
 }
 /** 全图：地图框与底图同比例，铺满即完整显示整张底图。 */
 function fit() {
@@ -53,6 +62,9 @@ function fit() {
   const z = coverZoom()
   map.setMinZoom(z)
   map.setView(bounds().getCenter(), z, { animate: false })
+  map.setMaxBounds(limitBounds())
+  const [t, r, b, l] = props.inset ?? [0, 0, 0, 0]
+  if (t || r || b || l) map.panBy([(r - l) / 2, (b - t) / 2], { animate: false })
 }
 
 function drawRoads() {
@@ -223,6 +235,7 @@ onMounted(() => {
   let touched = false
   el.value!.addEventListener('mousedown', () => { touched = true })
   el.value!.addEventListener('wheel', () => { touched = true }, { passive: true })
+  map.on('zoomend', () => map.setMaxBounds(limitBounds()))
   fit()
   drawRoads(); drawEvents(); drawRoutes(); drawStations(); drawVehicles(); drawHeat()
   observer = new ResizeObserver(() => {
@@ -238,6 +251,7 @@ watch(() => props.events, () => map && drawEvents())
 watch(() => [props.routes, props.vehicles, showRoutes.value], () => { if (map) { drawRoutes(); drawVehicles() } })
 watch(() => [props.stations, props.selected, props.editing, props.heat], () => map && drawStations())
 watch(() => [props.heat, props.stations], () => map && drawHeat())
+watch(() => props.inset?.join(), () => { if (map) applyLimits() })
 watch(() => props.placing, on => el.value?.classList.toggle('placing', !!on))
 onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
 </script>

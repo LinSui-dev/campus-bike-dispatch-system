@@ -298,3 +298,56 @@ th i.unit { font-size: 10.5px; }
 .panel h3 .base-chip { margin-left: 10px; font-weight: 500; vertical-align: 1px; }
 .panel th.hot { color: var(--accent-ink); background: var(--accent-soft); }
 .panel td.hot { background: #f7f9ff; font-weight: 650; }
+
+/* ── 仿真页：底图铺满整页，配置栏、右侧面板、运行条、时间轴悬浮其上 ── */
+.sim-page {
+  --lw: 288px; --rw: 408px; --g: 12px; --tl: 0px;
+  position: relative; display: block; height: calc(100vh - 56px); padding: 0; overflow: hidden; background: #eef2f6;
+}
+.sim-page.live { --tl: 106px; }
+.sim-page .sim-map { position: absolute; inset: 0; display: block; container-type: normal; min-height: 0; z-index: 0; }
+.sim-page .sim-map .map-box { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.sim-page .config, .sim-page .side, .sim-page .runbar, .sim-page .kpis, .sim-page .replay-bar, .sim-page .ready {
+  background: rgba(255, 255, 255, .93); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 28px rgba(15, 23, 42, .14); border: 1px solid rgba(255, 255, 255, .7);
+}
+.sim-page .config { position: absolute; z-index: 700; top: var(--g); bottom: var(--g); left: var(--g); width: var(--lw); }
+.sim-page .side { position: absolute; z-index: 700; top: var(--g); bottom: var(--g); right: var(--g); width: var(--rw); }
+.sim-page .stage {
+  position: absolute; z-index: 650; top: var(--g); bottom: var(--g);
+  left: calc(var(--lw) + var(--g) * 2); right: calc(var(--rw) + var(--g) * 2); pointer-events: none;
+}
+.sim-page .stage > * { pointer-events: auto; }
+.sim-page .stage > .stage-fill { flex: 1; pointer-events: none; }
+.sim-page .event-strip { pointer-events: none; }
+.sim-page .event { pointer-events: auto; box-shadow: 0 2px 8px rgba(15, 23, 42, .12); }
+/* 地图上的工具条、图例、缩放按钮、回看标记放进中间未遮挡区域 */
+.sim-page .map-tools { top: auto; bottom: calc(var(--tl) + var(--g)); right: calc(var(--rw) + var(--g) * 2); }
+.sim-page .map-legend {
+  left: calc(var(--lw) + var(--g) * 2); right: auto; bottom: calc(var(--tl) + var(--g));
+  max-width: calc(100% - var(--lw) - var(--rw) - var(--g) * 5 - 230px);
+}
+.sim-page .leaflet-top.leaflet-left { top: auto; left: auto; bottom: calc(var(--tl) + var(--g) + 38px); right: calc(var(--rw) + var(--g) * 2 - 10px); }
+.sim-page .replay-badge { top: auto; bottom: calc(var(--tl) + var(--g) + 50px); left: calc(50% + (var(--lw) - var(--rw)) / 2); }
+
+/* 准备就绪：顶部居中的悬浮卡片 */
+.ready { align-self: center; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; border-radius: 16px; max-width: 100%; }
+.ready img { width: 40px; height: 40px; flex: none; filter: drop-shadow(0 2px 4px rgba(37, 99, 235, .25)); }
+.ready-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ready-text b { font-size: 15px; }
+.ready-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.ready-tags i { font-style: normal; font-size: 12px; color: var(--ink-2); background: var(--soft-2); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+.ready button.primary { flex: none; padding: 8px 18px; border-radius: 10px; font-size: 14px; }
+
+@media (max-width: 1300px) {
+  .sim-page { --lw: 256px; --rw: 360px; --g: 10px; padding: 0; }
+}
+@media (max-width: 1000px) {
+  .sim-page { height: auto; overflow: visible; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+  .sim-page .config, .sim-page .side, .sim-page .stage { position: static; width: auto; pointer-events: auto; }
+  .sim-page .sim-map { position: relative; height: 460px; order: 2; }
+  .sim-page .side { order: 3; max-height: 640px; }
+  .sim-page .stage { order: 1; }
+  .sim-page, .sim-page.live { --lw: -10px; --rw: -10px; --tl: 0px; }
+  .sim-page .map-legend { max-width: calc(100% - 250px); }
+}
