@@ -117,7 +117,7 @@ const chartOption = computed(() => {
     xAxis: { type: 'category', data: rows.map(r => r.label), axisLabel: { interval: 0 } },
     yAxis: { type: 'value', scale: true, name: metricInfo.value?.unit },
     series: [
-      { type: 'bar', name: '均值', data: rows.map(r => (r.metrics[metric.value].mean ?? 0) * k), itemStyle: { color: '#2563eb', borderRadius: [6, 6, 0, 0] }, barMaxWidth: 46 },
+      { type: 'bar', name: '均值', data: rows.map(r => (r.metrics[metric.value].mean ?? 0) * k), itemStyle: { color: '#2563eb', borderRadius: [2, 2, 0, 0] }, barMaxWidth: 46 },
       { type: 'custom', name: '95% 置信区间', data: rows.map((r, i) => [i, (r.metrics[metric.value].low ?? 0) * k, (r.metrics[metric.value].high ?? 0) * k]),
         renderItem: (_: unknown, api: any) => {
           const lo = api.coord([api.value(0), api.value(1)])

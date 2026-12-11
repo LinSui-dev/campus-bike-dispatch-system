@@ -33,13 +33,13 @@ function drag(e: MouseEvent) { if (e.buttons === 1) clickTrack(e) }
         <option v-for="w in HEAT_WINDOWS" :key="w.value" :value="w.value">{{ w.label }}</option>
       </select>
       <span class="spacer" />
-      <button v-if="!sim.playing" title="从当前回看位置（或当天开始）按时间顺序播放" @click="play">▶&nbsp;回放</button>
-      <button v-else @click="stopPlay">⏸&nbsp;暂停</button>
+      <button v-if="!sim.playing" title="从当前回看位置（或当天开始）按时间顺序播放" @click="play">回放</button>
+      <button v-else @click="stopPlay">暂停回放</button>
       <select v-model.number="sim.playSpeed" title="回放速度">
         <option v-for="s in speeds" :key="s.v" :value="s.v">{{ s.l }}</option>
       </select>
       <button :class="sim.replay == null ? 'on' : 'primary'" :disabled="sim.replay == null" @click="live">
-        {{ sim.replay == null ? '● 实时' : '回到实时' }}</button>
+        {{ sim.replay == null ? '实时' : '回到实时' }}</button>
     </div>
     <div class="tl-track" title="点击或拖动回看任意时刻；柱高 = 每 15 分钟的借车请求数"
       @mousedown="clickTrack" @mousemove="drag">

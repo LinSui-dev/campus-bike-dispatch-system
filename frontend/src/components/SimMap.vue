@@ -35,6 +35,9 @@ const HEAT_LABEL: Record<string, [string, string]> = {
   demand: ['借还次数', ''], unmet: ['借不到', '还不进'], risk: ['预计缺车', '预计溢出'],
 }
 
+/** 调度车图标（白色线框货车） */
+const TRUCK = '<svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#fff" stroke-width="1.4" stroke-linejoin="round">'
+  + '<path d="M1 1.5h7.5v6H1z M8.5 3.5h3l2 2.2v1.8h-5"/><circle cx="4" cy="8.8" r="1.3" fill="#fff"/><circle cx="11.2" cy="8.8" r="1.3" fill="#fff"/></svg>'
 const ll = ([x, y]: Point) => L.latLng(props.height - y, x)
 const bounds = () => L.latLngBounds([0, 0], [props.height, props.width])
 const stationById = computed(() => new Map(props.stations.map(s => [s.id, s])))
@@ -167,7 +170,7 @@ function drawVehicles() {
     const node = document.createElement('div')
     node.className = 'veh' + (v.status === 'blocked' ? ' blocked' : v.status === 'staged' ? ' staged' : '')
     node.style.setProperty('--c', vehicleColor(v.id))
-    node.innerHTML = `<span>🚚</span><small>${vehicleLabel(v)}</small>`
+    node.innerHTML = `${TRUCK}<small>${vehicleLabel(v)}</small>`
     const icon = L.divIcon({ html: node, className: 'veh-wrap', iconSize: [46, 22], iconAnchor: [23 - offset * 26, 34] })
     const tip = `${v.id}　${vehicleStatus[v.status]}　车上 ${v.cargo}/${v.capacity} 辆` +
       (v.service ? `　${v.status === 'loading' ? '已装' : '已卸'} ${v.service.done}/${v.service.total}` : '')
