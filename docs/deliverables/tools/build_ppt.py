@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""生成答辩 PPT（每页标页码与讲述人，按每位同学的实际任务组织，含贡献与评分表）。
+"""按北交红色模板（北交红色模板.pptx）重新生成答辩 PPT。
 
-讲述人以成员代称 A～F 标注，真实姓名待团队确认后替换；评分列留空待填。
+内容为两轮（v1 基线 + v2 Campus Flow），按每位同学的实际任务组织，
+每页含页码与讲述人（成员代称 A～F，姓名待确认），贡献/评分表评分列留空。
 """
 from pathlib import Path
 
@@ -14,26 +15,26 @@ from pptx.oxml.ns import qn
 ROOT = Path(__file__).resolve().parents[3]
 FIG = ROOT / "docs/deliverables/source/figures"
 MAP = ROOT / "data/campus/campus_map.png"
+TEMPLATE = Path(r"E:/大学课程/ppt模板/北交红色模板.pptx")
 OUT = ROOT / "docs/deliverables/source/答辩PPT.pptx"
 
 FONT = "微软雅黑"
-C_DARK = RGBColor(0x1F, 0x3B, 0x57)
-C_ACCENT = RGBColor(0x2C, 0x6E, 0xB4)
-C_GREY = RGBColor(0x66, 0x66, 0x66)
+C_DARK = RGBColor(0x33, 0x33, 0x33)
+C_RED = RGBColor(0xA6, 0x1B, 0x1B)
 C_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
-C_LIGHT = RGBColor(0xF2, 0xF6, 0xFA)
 
-prs = Presentation()
-prs.slide_width = Inches(13.333)
-prs.slide_height = Inches(7.5)
-BLANK = prs.slide_layouts[6]
+prs = Presentation(str(TEMPLATE))
+
+# 删除模板自带 14 页示例，保留母版与版式（同时释放关系，避免重复 partname）
+xml_slides = prs.slides._sldIdLst
+for sldId in list(xml_slides):
+    rId = sldId.get(qn("r:id"))
+    if rId is not None:
+        prs.part.drop_rel(rId)
+    xml_slides.remove(sldId)
 
 
-def _set_run(run, size, bold=False, color=C_DARK, name=FONT):
-    run.font.size = Pt(size)
-    run.font.bold = bold
-    run.font.name = name
-    run.font.color.rgb = color
+def _ea(run, name=FONT):
     rPr = run._r.get_or_add_rPr()
     for tag in ("a:latin", "a:ea", "a:cs"):
         e = rPr.find(qn(tag))
@@ -43,144 +44,155 @@ def _set_run(run, size, bold=False, color=C_DARK, name=FONT):
         e.set("typeface", name)
 
 
-def add_textbox(slide, left, top, width, height):
-    tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
-    tf = tb.text_frame
-    tf.word_wrap = True
-    return tb, tf
+def _set_text(ph, text, size=None, bold=None, color=None):
+    ph.text = text
+    for para in ph.text_frame.paragraphs:
+        for run in para.runs:
+            _ea(run)
+            if size:
+                run.font.size = Pt(size)
+            if bold is not None:
+                run.font.bold = bold
+            if color is not None:
+                run.font.color.rgb = color
+
+
+def add_slide(layout_idx):
+    return prs.slides.add_slide(prs.slide_layouts[layout_idx])
+
+
+def find_ph(slide, idx):
+    for ph in slide.placeholders:
+        if ph.placeholder_format.idx == idx:
+            return ph
+    return None
 
 
 def _footer(slide, idx, speaker):
-    tb, tf = add_textbox(slide, 10.9, 7.05, 2.2, 0.35)
-    p = tf.paragraphs[0]
-    p.alignment = PP_ALIGN.RIGHT
-    _set_run(p.add_run(), 12, color=C_GREY)
-    p.runs[0].text = str(idx)
-    tb2, tf2 = add_textbox(slide, 0.5, 7.05, 4.5, 0.35)
-    p2 = tf2.paragraphs[0]
-    _set_run(p2.add_run(), 12, color=C_GREY)
-    p2.runs[0].text = f"讲述人：{speaker}"
-
-
-def add_title_bar(slide, text):
-    bar = slide.shapes.add_shape(1, Inches(0), Inches(0), Inches(13.333), Inches(1.0))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = C_DARK
-    bar.line.fill.background()
-    tf = bar.text_frame
+    # 页码（右下）与讲述人（左下）
+    tb = slide.shapes.add_textbox(Inches(11.0), Inches(7.05), Inches(2.0), Inches(0.35))
+    tf = tb.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
-    p.alignment = PP_ALIGN.LEFT
-    _set_run(p.add_run(), 24, bold=True, color=C_WHITE)
-    p.runs[0].text = text
-    tf.margin_left = Inches(0.5)
-    tf.margin_top = Inches(0.12)
+    p.alignment = PP_ALIGN.RIGHT
+    _set_text_p(p, str(idx), 11, color=RGBColor(0x88, 0x88, 0x88))
+    tb2 = slide.shapes.add_textbox(Inches(0.5), Inches(7.05), Inches(4.5), Inches(0.35))
+    tf2 = tb2.text_frame
+    tf2.word_wrap = True
+    p2 = tf2.paragraphs[0]
+    _set_text_p(p2, f"讲述人：{speaker}", 11, color=RGBColor(0x88, 0x88, 0x88))
 
 
-def content_slide(title, speaker, bullets, idx, font_size=16):
-    slide = prs.slides.add_slide(BLANK)
-    add_title_bar(slide, title)
-    tb, tf = add_textbox(slide, 0.6, 1.2, 12.1, 5.7)
-    for i, b in enumerate(bullets):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.space_after = Pt(9)
-        _set_run(p.add_run(), font_size)
-        p.runs[0].text = ("• " + b) if b else ""
+def _set_text_p(paragraph, text, size, bold=False, color=C_DARK):
+    run = paragraph.add_run()
+    run.text = text
+    _ea(run)
+    run.font.size = Pt(size)
+    run.font.bold = bold
+    run.font.color.rgb = color
+
+
+def content_slide(title, speaker, bullets, idx, font_size=15):
+    slide = add_slide(1)  # 标题和内容
+    t = slide.shapes.title
+    if t is not None:
+        _set_text(t, title)
+    body = find_ph(slide, 1)
+    if body is not None:
+        tf = body.text_frame
+        tf.text = ""
+        for i, b in enumerate(bullets):
+            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+            p.space_after = Pt(8)
+            _set_text_p(p, ("• " + b) if b else "", font_size)
     _footer(slide, idx, speaker)
     return slide
 
 
 def image_slide(title, speaker, path, caption, idx, width_in=7.5):
-    slide = prs.slides.add_slide(BLANK)
-    add_title_bar(slide, title)
+    slide = add_slide(1)  # 标题和内容（标题区占位，正文用图片）
+    t = slide.shapes.title
+    if t is not None:
+        _set_text(t, title)
     if Path(path).exists():
-        slide.shapes.add_picture(str(path), Inches((13.333 - width_in) / 2), Inches(1.4),
+        slide.shapes.add_picture(str(path), Inches((13.333 - width_in) / 2), Inches(1.5),
                                  width=Inches(width_in))
-    tb, tf = add_textbox(slide, 1.0, 6.4, 11.3, 0.6)
-    p = tf.paragraphs[0]
+    tb = slide.shapes.add_textbox(Inches(1.0), Inches(6.4), Inches(11.3), Inches(0.6))
+    p = tb.text_frame.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
-    _set_run(p.add_run(), 13, color=C_GREY)
-    p.runs[0].text = caption
+    _set_text_p(p, caption, 12, color=RGBColor(0x88, 0x88, 0x88))
     _footer(slide, idx, speaker)
     return slide
 
 
-def table_slide(title, speaker, headers, rows, idx, col_widths=None):
-    slide = prs.slides.add_slide(BLANK)
-    add_title_bar(slide, title)
+def table_slide(title, speaker, headers, rows, idx):
+    slide = add_slide(1)
+    t = slide.shapes.title
+    if t is not None:
+        _set_text(t, title)
     n_rows = len(rows) + 1
     n_cols = len(headers)
-    gt = slide.shapes.add_table(n_rows, n_cols, Inches(0.7), Inches(1.3),
-                                Inches(11.9), Inches(0.5 * n_rows))
+    gt = slide.shapes.add_table(n_rows, n_cols, Inches(0.8), Inches(1.5),
+                                Inches(11.7), Inches(0.45 * n_rows))
     table = gt.table
     for j, h in enumerate(headers):
         cell = table.cell(0, j)
         cell.text = h
         cell.fill.solid()
-        cell.fill.fore_color.rgb = C_ACCENT
+        cell.fill.fore_color.rgb = C_RED
         for p in cell.text_frame.paragraphs:
-            _set_run(p.runs[0] if p.runs else p.add_run(), 13, bold=True, color=C_WHITE)
+            for r in p.runs:
+                _ea(r)
+                r.font.size = Pt(13)
+                r.font.bold = True
+                r.font.color.rgb = C_WHITE
     for i, row in enumerate(rows):
         for j, v in enumerate(row):
             cell = table.cell(i + 1, j)
             cell.text = str(v)
-            cell.fill.solid()
-            cell.fill.fore_color.rgb = C_LIGHT if i % 2 == 0 else C_WHITE
             for p in cell.text_frame.paragraphs:
-                if p.runs:
-                    _set_run(p.runs[0], 11.5)
+                for r in p.runs:
+                    _ea(r)
+                    r.font.size = Pt(11.5)
     _footer(slide, idx, speaker)
     return slide
 
 
 def member_slide(member, role, v1_tasks, v2_tasks, deliverable, idx):
-    slide = prs.slides.add_slide(BLANK)
-    add_title_bar(slide, f"{member} · {role}")
-    tb, tf = add_textbox(slide, 0.6, 1.15, 12.1, 5.8)
+    slide = add_slide(1)
+    t = slide.shapes.title
+    if t is not None:
+        _set_text(t, f"{member} · {role}")
+    tb = slide.shapes.add_textbox(Inches(0.8), Inches(1.5), Inches(11.7), Inches(5.4))
+    tf = tb.text_frame
+    tf.word_wrap = True
     p = tf.paragraphs[0]
-    _set_run(p.add_run(), 15, bold=True, color=C_ACCENT)
-    p.runs[0].text = "第一轮（v1 基线）"
-    for t in v1_tasks:
+    _set_text_p(p, "第一轮（v1 基线）", 14, bold=True, color=C_RED)
+    for tsk in v1_tasks:
         pp = tf.add_paragraph()
-        _set_run(pp.add_run(), 13.5)
-        pp.runs[0].text = "• " + t
+        _set_text_p(pp, "• " + tsk, 13)
     p2 = tf.add_paragraph()
     p2.space_before = Pt(8)
-    _set_run(p2.add_run(), 15, bold=True, color=C_ACCENT)
-    p2.runs[0].text = "第二轮（v2 真实性）"
-    for t in v2_tasks:
+    _set_text_p(p2, "第二轮（v2 真实性）", 14, bold=True, color=C_RED)
+    for tsk in v2_tasks:
         pp = tf.add_paragraph()
-        _set_run(pp.add_run(), 13.5)
-        pp.runs[0].text = "• " + t
+        _set_text_p(pp, "• " + tsk, 13)
     p3 = tf.add_paragraph()
     p3.space_before = Pt(8)
-    _set_run(p3.add_run(), 14, bold=True, color=C_DARK)
-    p3.runs[0].text = "成果：" + deliverable
+    _set_text_p(p3, "成果：" + deliverable, 13, bold=True)
     _footer(slide, idx, member)
     return slide
 
 
 # ------------------------------------------------------------------ 幻灯片
-# 1 封面
-s = prs.slides.add_slide(BLANK)
-bg = s.shapes.add_shape(1, Inches(0), Inches(0), Inches(13.333), Inches(7.5))
-bg.fill.solid()
-bg.fill.fore_color.rgb = C_DARK
-bg.line.fill.background()
-tb, tf = add_textbox(s, 1.0, 2.2, 11.3, 1.6)
-p = tf.paragraphs[0]
-p.alignment = PP_ALIGN.CENTER
-_set_run(p.add_run(), 32, bold=True, color=C_WHITE)
-p.runs[0].text = "校园共享单车智能调度与可视化仿真系统"
-tb2, tf2 = add_textbox(s, 1.0, 4.0, 11.3, 1.2)
-p2 = tf2.paragraphs[0]
-p2.alignment = PP_ALIGN.CENTER
-_set_run(p2.add_run(), 16, color=C_WHITE)
-p2.runs[0].text = "组号：（待确认）   成员：A～F（姓名待确认）"
-p3 = tf2.add_paragraph()
-p3.alignment = PP_ALIGN.CENTER
-_set_run(p3.add_run(), 14, color=C_WHITE)
-p3.runs[0].text = "课程：智能交通专题 · 方案B（软件仿真/平台原型）"
+# 1 封面（标题幻灯片）
+s = add_slide(0)
+t = s.shapes.title
+if t is not None:
+    _set_text(t, "校园共享单车智能调度与可视化仿真系统")
+sub = find_ph(s, 1)
+if sub is not None:
+    _set_text(sub, "组号：（待确认）   成员：A～F（姓名待确认）\n课程：智能交通专题 · 方案B（软件仿真/平台原型）", size=16)
 _footer(s, 1, "全体")
 
 # 2 项目总览
@@ -201,7 +213,7 @@ table_slide("六人分工总览", "F", ["成员", "职责", "v1 交付", "v2 交
     ["F", "论文与PPT", "课程材料", "论文/PPT/运行说明/来源索引"],
 ], 3)
 
-# 4 A
+# 4～9 各成员任务
 member_slide("成员 A", "后端与仿真", [
     "离散事件仿真引擎（借还/改道/等待/守恒）",
     "运行管理、单实验槽、持久化与历史快照",
@@ -213,7 +225,6 @@ member_slide("成员 A", "后端与仿真", [
     "场景合并预览/来源校验/独立副本",
 ], "67（v1）+ 76（v2）项模块测试", 4)
 
-# 5 B
 member_slide("成员 B", "预测与派车", [
     "库存约束流体预测 fluid-v2（需求水位曲线）",
     "供需估算与三种配对策略（无调度/贪心/最小费用流）",
@@ -225,7 +236,6 @@ member_slide("成员 B", "预测与派车", [
     "30 种子 × 420 次对照实验",
 ], "561 项模块测试；ALNS 最优性 57/60", 5)
 
-# 6 C
 member_slide("成员 C", "前端", [
     "五页面（总览/站点/控制/调度/实验）",
     "地图交互、REST/WS 客户端、显式 Mock",
@@ -235,7 +245,6 @@ member_slide("成员 C", "前端", [
     "库存热力图、调度车位置、事件界面、自动调度开关",
 ], "浏览器套件 10 项通过", 6)
 
-# 7 D
 member_slide("成员 D", "地图与数据", [
     "2.5D 底图与加权路网、14 站、八场景",
     "站点投影、路径计算、跨校区链",
@@ -245,7 +254,6 @@ member_slide("成员 D", "地图与数据", [
     "封路绕行（route_with_closures）与地名/署名",
 ], "21 项模块测试；封路绕行 266→350 米", 7)
 
-# 8 E
 member_slide("成员 E", "联调与验收", [
     "公共契约维护与串行集成",
     "120 组对照实验与五页面真实证据",
@@ -255,7 +263,6 @@ member_slide("成员 E", "联调与验收", [
     "8 项业务验收、10 项浏览器、契约冻结",
 ], "763 passed；8 acceptance；10 browser", 8)
 
-# 9 F
 member_slide("成员 F", "文档与课程交付", [
     "论文、答辩 PPT、运行说明、来源索引",
 ], [
@@ -340,17 +347,14 @@ content_slide("总结与展望", "F", [
     "展望：真实调查数据、忙碌车队排队、考试周全天模板、突发封路样例、消融实验。",
 ], 20)
 
-# 19 致谢
-s = prs.slides.add_slide(BLANK)
-bg = s.shapes.add_shape(1, Inches(0), Inches(0), Inches(13.333), Inches(7.5))
-bg.fill.solid()
-bg.fill.fore_color.rgb = C_DARK
-bg.line.fill.background()
-tb, tf = add_textbox(s, 1.0, 3.0, 11.3, 1.5)
-p = tf.paragraphs[0]
-p.alignment = PP_ALIGN.CENTER
-_set_run(p.add_run(), 40, bold=True, color=C_WHITE)
-p.runs[0].text = "谢谢，请老师批评指正"
+# 19 致谢（末尾幻灯片）
+s = add_slide(10)
+t = s.shapes.title
+if t is not None:
+    _set_text(t, "谢谢，请老师批评指正")
+txt = find_ph(s, 13)
+if txt is not None:
+    _set_text(txt, "北京交通大学 · 智能交通专题")
 _footer(s, 21, "全体")
 
 prs.save(OUT)
