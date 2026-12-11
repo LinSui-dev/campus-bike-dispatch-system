@@ -189,18 +189,15 @@
   },
   "roadwork": {
     "window": [
-      960,
-      990
+      780,
+      1020
     ],
     "closed_edge_ids": [
-      "E133",
-      "E134",
-      "E135",
-      "E136",
-      "E137",
-      "E138"
+      "E045",
+      "E061",
+      "E058"
     ],
-    "expected": "cross-campus route unavailable during closure",
+    "expected": "teaching-area road closed 13:00-17:00; all stations stay reachable via detours (cross-campus roads are never closed)",
     "demand_reference": {
       "scenario_id": "campus-class-day",
       "mode": "use_existing_od",

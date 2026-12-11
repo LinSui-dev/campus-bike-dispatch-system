@@ -214,3 +214,50 @@ def test_deterministic_and_input_unchanged_and_fleet_order_irrelevant():
     ctx2["fleet"].reverse()
     assert service.plan_routes(ctx2, GraphNetwork(EDGES)) == first
     assert [r["vehicle_id"] for r in first["routes"]] == ["t1", "t2"]
+
+
+# ---------------- 候车装车 ----------------
+
+def _staging_ctx(wait_min):
+    """上课前到站高峰：A→V 每分钟 3 人，[600, 1200)。V 现在只有 2 辆（容量 20），预计 10 多分钟后满站。
+    调度车在相邻的 D。不候车只能取到站时已有的 2 辆；候车可以等车停进来、满站前装走一车。"""
+    edges = {"av": ("A", "V", 400), "vd": ("V", "D", 400)}
+    stations = [station("A", 50, cap=60), station("V", 2), station("D", 0, cap=40)]
+    ev = {"id": "ev-in", "kind": "activity", "visibility": "announced", "announced_sec": 0,
+          "start_sec": 600, "end_sec": 1200, "od_demands": [od("A", "V", 3)]}
+    ctx = context(stations, [ev], fleet=[truck(at="D")])
+    ctx["params"]["staging_max_wait_min"] = wait_min
+    return ctx, GraphNetwork(edges)
+
+
+def _pickup_at_v(plan):
+    return next((s for r in plan["routes"] for s in r["stops"]
+                 if s["station_id"] == "V" and s["action"] == "pickup"), None)
+
+
+@pytest.mark.parametrize("method", ["nearest_neighbor", "alns"])
+def test_staging_waits_for_arrivals_and_loads_before_full(method):
+    ctx, net = _staging_ctx(15)
+    ctx["method"] = method
+    plan = service.plan_routes(ctx, net)
+    v = next(s for s in plan["stations"] if s["station_id"] == "V")
+    pick = _pickup_at_v(plan)
+    assert pick is not None and pick["wait_sec"] > 0
+    assert pick["eta_sec"] < pick["ready_sec"] <= v["first_full_sec"]
+    assert pick["quantity"] > 2 and pick["late_sec"] == 0
+    assert pick["depart_sec"] > pick["ready_sec"]
+    assert plan["objective"]["wait_min"] == pytest.approx(pick["wait_sec"] / 60)
+
+
+def test_without_staging_only_current_stock_can_be_taken():
+    ctx, net = _staging_ctx(0)
+    pick = _pickup_at_v(service.plan_routes(ctx, net))
+    assert pick is None or (pick["wait_sec"] == 0 and pick["quantity"] <= 2)
+
+
+def test_staged_claims_are_not_planned_twice():
+    ctx, net = _staging_ctx(15)
+    first = _pickup_at_v(service.plan_routes(ctx, net))
+    ctx["execution"] = {"claims": {"pickup": {}, "dropoff": {}, "staged_pickup": {"V": first["quantity"]}}}
+    again = _pickup_at_v(service.plan_routes(ctx, net))
+    assert again is None or again["quantity"] <= max(0, 32 - 20 - first["quantity"])

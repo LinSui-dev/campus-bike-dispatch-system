@@ -13,7 +13,7 @@ from app.main import create_app
 
 PARAMS = {'duration_min': 930, 'step_sec': 60, 'ride_speed_kmh': 12, 'dispatch_speed_kmh': 10,
           'speed': 60, 'horizon_min': 30, 'safety_stock': 5, 'max_dispatch': 20}
-CLOSED = {'E133', 'E134', 'E135', 'E136', 'E137', 'E138'}
+CLOSED = {'E045', 'E061', 'E058'}   # 教学区内部道路；跨校区道路不会封
 
 
 def client_for(tmp_path, profile='campus'):
@@ -57,28 +57,28 @@ def test_v2_full_day_runs_through_http_with_events_and_fleet(tmp_path):
         assert start['campusFlow']['events'] == []          # nothing announced at 07:00
         run_id, flow = start['run_id'], app.state.v2
 
-        announced = advance_to(flow, run_id, 30600)
+        announced = advance_to(flow, run_id, 20400)   # 12:40：13:00 的施工已公告
         roadwork = next(e for e in announced['events'] if e['id'] == 'event-roadwork')
         assert roadwork['status'] == 'announced' and set(roadwork['closed_edge_ids']) == CLOSED
 
-        closed = advance_to(flow, run_id, 33000)
+        closed = advance_to(flow, run_id, 22200)      # 13:10：施工进行中
         active = next(e for e in closed['events'] if e['id'] == 'event-roadwork')
         assert active['status'] == 'active'
         public = client.get(f'/api/v1/runs/{run_id}/state').json()
         assert public['contract_version'] == '1.1.0'
         shown = next(e for e in public['campusFlow']['events'] if e['id'] == 'event-roadwork')
         assert set(shown['closed_edge_ids']) == CLOSED
-        assert shown['name'] == '跨校区道路施工'
+        assert shown['name'] == '教学区道路施工'
 
         # Fleet positions come from the engine and move; statuses are A's frozen set.
         previous = {v['id']: tuple(v['position']) for v in public['campusFlow']['vehicles']}
         moved = False
-        for _ in range(60):
+        for _ in range(240):      # 13:10 起最多 4 小时内（含 14:00 上课高峰）调度车必须移动过
             flow.advance()
             current = flow.state(run_id)
             positions = {v['id']: tuple(v['position']) for v in current['fleet']['vehicles']}
             assert {v['status'] for v in current['fleet']['vehicles']} <= {
-                'idle', 'empty_travel', 'loaded_travel', 'loading', 'unloading', 'blocked', 'route_waiting'}
+                'idle', 'empty_travel', 'loaded_travel', 'loading', 'unloading', 'blocked', 'route_waiting', 'staged'}
             if any(positions[vid] != previous[vid] for vid in positions):
                 moved = True
                 break
@@ -109,7 +109,8 @@ def test_v2_full_day_runs_through_http_with_events_and_fleet(tmp_path):
         assert any(stop['station_id'] in shortage and stop['action'] == 'dropoff'
                    and stop['actual_quantity'] > 0
                    for route in final['fleet']['routes'] for stop in route['stops'])
-        assert sum(row['unreachable_requests'] for row in final['station_metrics'].values()) > 0
+        # 施工只封校区内部道路，所有站点仍可绕行到达
+        assert sum(row['unreachable_requests'] for row in final['station_metrics'].values()) == 0
         assert len(final['auto_checks']) == 62
         assert any(check.get('route_ids') for check in final['auto_checks'])
 
@@ -239,7 +240,7 @@ def test_v2_manual_replan_keeps_current_stop_and_replaces_tail(tmp_path):
                 {'station_id': 'M01', 'action': 'pickup', 'quantity': 4, 'estimated_arrival_sec': 0},
                 {'station_id': 'M04', 'action': 'dropoff', 'quantity': 2, 'estimated_arrival_sec': 180},
                 {'station_id': 'M10', 'action': 'pickup', 'quantity': 2, 'estimated_arrival_sec': 420},
-                {'station_id': 'E01', 'action': 'dropoff', 'quantity': 4, 'estimated_arrival_sec': 900}],
+                {'station_id': 'E04', 'action': 'dropoff', 'quantity': 4, 'estimated_arrival_sec': 900}],
         }])
         for _ in range(3):
             flow.advance()
@@ -248,11 +249,11 @@ def test_v2_manual_replan_keeps_current_stop_and_replaces_tail(tmp_path):
         assert vehicle['status'] == 'loaded_travel' and vehicle['cargo'] == 4
         result = flow.replan(run_id, 'replan-1', 'vehicle-001', [
             {'station_id': 'M10', 'action': 'pickup', 'quantity': 2},
-            {'station_id': 'E01', 'action': 'dropoff', 'quantity': 4},
+            {'station_id': 'E04', 'action': 'dropoff', 'quantity': 4},
         ], vehicle['revision'])
         assert result['locked_stop_index'] == 1
         route = next(r for r in flow.state(run_id)['fleet']['routes'] if r['id'] == 'r1')
-        assert [stop['station_id'] for stop in route['stops']] == ['M01', 'M04', 'M10', 'E01']
+        assert [stop['station_id'] for stop in route['stops']] == ['M01', 'M04', 'M10', 'E04']
         assert route['stops'][0]['status'] == 'completed'
         assert route['stops'][1]['status'] == 'travelling'
 

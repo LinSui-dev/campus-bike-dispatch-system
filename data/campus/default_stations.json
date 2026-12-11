@@ -10,7 +10,7 @@
     "road_edge_id": "E002",
     "road_offset": 0.39439123,
     "capacity": 20,
-    "initial_stock": 10
+    "initial_stock": 12
   },
   {
     "id": "M02",
@@ -23,7 +23,20 @@
     "road_edge_id": "E079",
     "road_offset": 0.71584017,
     "capacity": 30,
-    "initial_stock": 15
+    "initial_stock": 10
+  },
+  {
+    "id": "M03",
+    "name": "明湖餐厅（西侧）",
+    "campus": "main",
+    "zone": "食堂",
+    "x": 2147.585479736,
+    "y": 698.195795538,
+    "active": false,
+    "road_edge_id": "E078",
+    "road_offset": 0.32705804,
+    "capacity": 30,
+    "initial_stock": 5
   },
   {
     "id": "M04",
@@ -36,20 +49,46 @@
     "road_edge_id": "E084",
     "road_offset": 0.5729142,
     "capacity": 50,
-    "initial_stock": 25
+    "initial_stock": 48
+  },
+  {
+    "id": "M05",
+    "name": "8号教学楼",
+    "campus": "main",
+    "zone": "教学",
+    "x": 2042.5818964318005,
+    "y": 927.2012529567062,
+    "active": false,
+    "road_edge_id": "E064",
+    "road_offset": 0.57637014,
+    "capacity": 40,
+    "initial_stock": 5
   },
   {
     "id": "M06",
     "name": "主校区第二体育场",
     "campus": "main",
-    "zone": "体育",
+    "zone": "教学",
     "x": 2563.1699450307337,
     "y": 1053.375969395249,
     "active": true,
     "road_edge_id": "E101",
     "road_offset": 0.18136059,
     "capacity": 35,
-    "initial_stock": 20
+    "initial_stock": 8
+  },
+  {
+    "id": "M07",
+    "name": "主校区图书馆",
+    "campus": "main",
+    "zone": "图书馆",
+    "x": 2340.1800011103487,
+    "y": 1099.9899997981183,
+    "active": false,
+    "road_edge_id": "E082",
+    "road_offset": 0.71286378,
+    "capacity": 40,
+    "initial_stock": 5
   },
   {
     "id": "M08",
@@ -62,7 +101,20 @@
     "road_edge_id": "E056",
     "road_offset": 0.44413289,
     "capacity": 30,
-    "initial_stock": 10
+    "initial_stock": 6
+  },
+  {
+    "id": "M09",
+    "name": "机械试验馆",
+    "campus": "main",
+    "zone": "教学",
+    "x": 2801.833513947187,
+    "y": 1435.4725046081294,
+    "active": false,
+    "road_edge_id": "E117",
+    "road_offset": 0.92537978,
+    "capacity": 40,
+    "initial_stock": 5
   },
   {
     "id": "M10",
@@ -75,7 +127,33 @@
     "road_edge_id": "E046",
     "road_offset": 0.35263952,
     "capacity": 30,
-    "initial_stock": 10
+    "initial_stock": 6
+  },
+  {
+    "id": "M11",
+    "name": "3号宿舍楼",
+    "campus": "main",
+    "zone": "宿舍",
+    "x": 2376.35662791425,
+    "y": 1627.89207339125,
+    "active": false,
+    "road_edge_id": "E091",
+    "road_offset": 0.48590703,
+    "capacity": 50,
+    "initial_stock": 40
+  },
+  {
+    "id": "M12",
+    "name": "留园餐厅（东侧）",
+    "campus": "main",
+    "zone": "食堂",
+    "x": 2526.621284011796,
+    "y": 1656.719328587222,
+    "active": false,
+    "road_edge_id": "E105",
+    "road_offset": 0.53463631,
+    "capacity": 30,
+    "initial_stock": 5
   },
   {
     "id": "M13",
@@ -88,7 +166,33 @@
     "road_edge_id": "E017",
     "road_offset": 0.59850647,
     "capacity": 60,
-    "initial_stock": 40
+    "initial_stock": 15
+  },
+  {
+    "id": "M14",
+    "name": "思源楼西侧",
+    "campus": "main",
+    "zone": "教学",
+    "x": 1545.5930761063532,
+    "y": 1270.729568659581,
+    "active": false,
+    "road_edge_id": "E035",
+    "road_offset": 0.18140236,
+    "capacity": 40,
+    "initial_stock": 5
+  },
+  {
+    "id": "M15",
+    "name": "思源楼东侧",
+    "campus": "main",
+    "zone": "教学",
+    "x": 1735.755758810931,
+    "y": 1229.1305617139788,
+    "active": false,
+    "road_edge_id": "E035",
+    "road_offset": 0.85676129,
+    "capacity": 40,
+    "initial_stock": 5
   },
   {
     "id": "M16",
@@ -101,20 +205,46 @@
     "road_edge_id": "E049",
     "road_offset": 0.48004877,
     "capacity": 60,
-    "initial_stock": 40
+    "initial_stock": 15
+  },
+  {
+    "id": "M17",
+    "name": "9号办公楼",
+    "campus": "main",
+    "zone": "办公",
+    "x": 1067.33732388175,
+    "y": 1435.262946064,
+    "active": false,
+    "road_edge_id": "E007",
+    "road_offset": 0.54550179,
+    "capacity": 20,
+    "initial_stock": 3
   },
   {
     "id": "M18",
     "name": "国家经济安全研究院",
     "campus": "main",
-    "zone": "教学",
+    "zone": "宿舍",
     "x": 1161.13866943625,
     "y": 1685.05178187,
     "active": true,
     "road_edge_id": "E013",
     "road_offset": 0.12454607,
     "capacity": 60,
-    "initial_stock": 30
+    "initial_stock": 55
+  },
+  {
+    "id": "M19",
+    "name": "12号宿舍楼",
+    "campus": "main",
+    "zone": "宿舍",
+    "x": 1383.329643138,
+    "y": 1687.571383224,
+    "active": false,
+    "road_edge_id": "E025",
+    "road_offset": 0.38202668,
+    "capacity": 50,
+    "initial_stock": 40
   },
   {
     "id": "M20",
@@ -127,7 +257,7 @@
     "road_edge_id": "E004",
     "road_offset": 0.77934976,
     "capacity": 40,
-    "initial_stock": 20
+    "initial_stock": 23
   },
   {
     "id": "M21",
@@ -140,7 +270,7 @@
     "road_edge_id": "E100",
     "road_offset": 0.20671092,
     "capacity": 30,
-    "initial_stock": 10
+    "initial_stock": 8
   },
   {
     "id": "E01",
@@ -153,7 +283,20 @@
     "road_edge_id": "E125",
     "road_offset": 0.56461524,
     "capacity": 40,
-    "initial_stock": 20
+    "initial_stock": 38
+  },
+  {
+    "id": "E02",
+    "name": "东4学生宿舍楼北侧",
+    "campus": "east",
+    "zone": "宿舍",
+    "x": 2894.0136853325002,
+    "y": 2321.8065879375,
+    "active": false,
+    "road_edge_id": "E127",
+    "road_offset": 0.47794915,
+    "capacity": 50,
+    "initial_stock": 40
   },
   {
     "id": "E03",
@@ -166,7 +309,7 @@
     "road_edge_id": "E127",
     "road_offset": 0.71829241,
     "capacity": 40,
-    "initial_stock": 20
+    "initial_stock": 38
   },
   {
     "id": "E04",
@@ -179,6 +322,6 @@
     "road_edge_id": "E130",
     "road_offset": 0.2212593,
     "capacity": 40,
-    "initial_stock": 20
+    "initial_stock": 8
   }
 ]

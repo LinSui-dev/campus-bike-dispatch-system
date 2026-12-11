@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
     plugins: [vue()],
     build: {
       assetsDir: 'frontend-assets',
-      rollupOptions: { output: { manualChunks: { 'charts-core': ['echarts/core'], 'chart-types': ['echarts/charts'] } } },
+      rollupOptions: { output: { manualChunks: { echarts: ['echarts/core', 'echarts/charts', 'echarts/components'], leaflet: ['leaflet'] } } },
     },
     server: { port: 5173, strictPort: true, proxy },
     preview: { proxy },

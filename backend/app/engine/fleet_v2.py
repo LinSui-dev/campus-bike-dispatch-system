@@ -60,8 +60,10 @@ class FleetExecutor:
                       'empty_distance_m':0.0,'loaded_distance_m':0.0,'busy_vehicle_sec':0,
                       'blocked_vehicle_sec':0,'queue_wait_sec':0,'completed_routes':0}
 
-    def claims(self, *, exclude=None):
-        pickup,drop=Counter(),Counter()
+    def claims(self, *, exclude=None, staged=False):
+        """未完成的取送承诺。候车取车（带 not_before_sec 的取车）取的是届时才会停进来的车，
+        不占用当前库存，单独统计：staged=True 时只返回这部分取车量。"""
+        pickup,drop,later=Counter(),Counter(),Counter()
         for r in self.routes.values():
             if r['id']==exclude or r['status'] in ('completed','cancelled'):
                 continue
@@ -69,8 +71,11 @@ class FleetExecutor:
                 if s['status']=='completed':
                     continue
                 amount=s['quantity']-s['actual_quantity']
-                (pickup if s['action']=='pickup' else drop)[s['station_id']]+=amount
-        return pickup,drop
+                if s['action']=='pickup' and s.get('not_before_sec') is not None:
+                    later[s['station_id']]+=amount
+                else:
+                    (pickup if s['action']=='pickup' else drop)[s['station_id']]+=amount
+        return later if staged else (pickup,drop)
 
     def _stops(self, stops, capacity, cargo=0):
         if not isinstance(stops,list) or not stops:
@@ -78,17 +83,20 @@ class FleetExecutor:
         result=[]
         for s in stops:
             if (not isinstance(s,dict) or not {'station_id','action','quantity'}<=set(s)
-                    or set(s)-{'station_id','action','quantity','estimated_arrival_sec'} or
+                    or set(s)-{'station_id','action','quantity','estimated_arrival_sec','not_before_sec'} or
                     s['station_id'] not in self.stations or s['action'] not in ('pickup','dropoff')):
                 raise DomainError('INVALID_FLEET_PLAN','停靠点字段或站点非法')
             eta=s.get('estimated_arrival_sec')
             if eta is not None and (type(eta) is not int or eta<0):
                 raise DomainError('INVALID_FLEET_PLAN','预计到站时刻须为非负整数秒')
+            ready=s.get('not_before_sec')
+            if ready is not None and (type(ready) is not int or ready<0 or s['action']!='pickup'):
+                raise DomainError('INVALID_FLEET_PLAN','候车时刻须为非负整数秒，且只用于取车')
             positive_int(s['quantity'],'取送数量')
             cargo+=s['quantity'] if s['action']=='pickup' else -s['quantity']
             if not 0<=cargo<=capacity:
                 raise DomainError('INVALID_FLEET_PLAN','计划沿途载量为负或超过容量')
-            result.append(deepcopy(s) | {'estimated_arrival_sec':eta,'actual_quantity':0,'status':'pending',
+            result.append(deepcopy(s) | {'estimated_arrival_sec':eta,'not_before_sec':ready,'actual_quantity':0,'status':'pending',
                                         'arrival_sec':None,'arrival_delay_sec':None,'completed_sec':None})
         if cargo:
             raise DomainError('UNDROPPED_CARGO','路线必须安排送出全部已有及计划载货')
@@ -97,6 +105,10 @@ class FleetExecutor:
     def _check_claims(self, stops, pickup, drop):
         new_pickup,new_drop=Counter(),Counter()
         for s in stops:
+            if s['action']=='pickup' and s.get('not_before_sec') is not None:
+                if s['quantity']>self.stations[s['station_id']]['capacity']:
+                    raise DomainError('STALE_FLEET_PLAN','候车取车量超过站点容量',status=409)
+                continue    # 取的是届时停进来的车，不受当前库存约束
             (new_pickup if s['action']=='pickup' else new_drop)[s['station_id']]+=s['quantity']
         for station_id,q in new_pickup.items():
             if q>max(0,self.stations[station_id]['stock']-pickup[station_id]):
@@ -208,6 +220,12 @@ class FleetExecutor:
         if self.end_sec is not None and now>=self.end_sec:
             v.update(status='route_waiting',due_sec=None,leg=None,blocked_reason='end_of_run')
             return
+        ready=s.get('not_before_sec')
+        if ready is not None and now<ready:
+            # 提前到站候车：等到预定时刻再装车（此时上课前的到站高峰已把车送进站）
+            v.update(status='staged',blocked_reason=None,leg=None,due_sec=ready)
+            s['status']='waiting'
+            return
         remaining=s['quantity']-s['actual_quantity']
         if s['action']=='pickup':
             amount=min(remaining,self.stations[s['station_id']]['stock'],v['capacity']-v['cargo'])
@@ -293,6 +311,8 @@ class FleetExecutor:
                 if v['leg']:
                     v['station_id']=v['leg']['to_id']
                     self._begin_service(v,time)
+                elif v['status']=='staged':
+                    self._begin_service(v,time)
                 else:
                     self._service_complete(v,time)
             self._assign(time)
@@ -369,11 +389,13 @@ class FleetExecutor:
                 item['progress']=0 if v['status']=='idle' else None
             vehicles.append(item)
         pickup,drop=self.claims()
+        later=self.claims(staged=True)
         metrics=deepcopy(self.metrics)
         metrics['pending_queue_wait_sec']=sum(self.now-self.routes[r]['queued_sec'] for r in self.queue)
         metrics['total_queue_wait_sec']=metrics['queue_wait_sec']+metrics['pending_queue_wait_sec']
         metrics['fleet_utilization']=(metrics['busy_vehicle_sec']/(len(self.vehicles)*self.now)
                                       if self.now else None)
         return {'vehicles':vehicles,'routes':deepcopy(list(self.routes.values())),
-                'queue':deepcopy(self.queue),'planning_claims':{'pickup':dict(pickup),'dropoff':dict(drop)},
+                'queue':deepcopy(self.queue),'planning_claims':{'pickup':dict(pickup),'dropoff':dict(drop),
+                                                                     'staged_pickup':dict(later)},
                 'metrics':metrics}

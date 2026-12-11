@@ -74,6 +74,33 @@ contracts/ 未修改，仍为 1.1.0。
 3. 精确解用穷举而非 MIP：不新增 OR-Tools/PuLP 依赖；规模限于 4 站 2 车（任务书建议 5～8 站），已如实标注。
 4. 最近邻只在存在缺口时取车，不处理纯满站；单段基线受 `max_dispatch` 约束，最近邻/ALNS 在独立调用时不受（接 A 时三者都受）。
 
+### 2.5 忙碌车辆排队（回应 E 审计偏差 1：“车辆全忙时不会自动排入后续路线”）
+
+原适配层只给空闲车规划，车辆全忙时返回空列表，A 的队列始终为 0，不满足 docs/14 第 33 行“车辆全忙时新需求排入后续路线”。
+
+**新规则（只改 `v2_adapter.py`，A 的代码和契约不变）**：每次检查规划两类车：
+
+1. 空闲、无路线、无载货、没有排队路线的车：从当前站、当前时刻出发（原行为）；
+2. 正在执行路线（空驶、载货、装车、卸车）、没有排队路线、未受阻，且预计在下一次检查之前跑完的车：
+   从当前路线最后一站、预计结束时刻出发，空车起步。路线指定 `vehicle_id` 提交，进入 A 的队列，由 A 的 `_assign` 在该车跑完当前路线后接上。
+
+- 预计结束时刻 = 最后一站计划到站 + 最后一站数量 × 每辆装卸秒数 + 当前停靠点已产生的延误（行驶中按本段 `due_sec`，装卸中按实际 `arrival_sec`，与计划到站比较）。没有计划到站时刻的路线（如手动提交）不估计，该车本轮不规划。
+- 检查间隔取 A 快照 `state.context.check_interval_sec`，缺省 900。预计晚于下一次检查才结束的车不规划，留给下一次检查用更新的状态安排，减少排队路线过时（A 没有取消排队路线的接口）。
+- A 的提交校验按“当前库存/空位 − 已承诺”计算，排队路线同样受适配层的硬上限约束，不会被整批拒收；代价是排队路线不会计划去取“将来才还到该站的车”。
+- `make_engine_planner(..., queue_busy=False)` 保留旧行为，供对照。
+
+**真实执行器验证**（集成分支 `origin/test/e-integration` 7624de0 的临时 worktree，只替换本文件；原始输出与脚本见 `v2-evidence/queue-busy-compare.txt`、`queue_busy_compare.py`）。下表 greedy 对应适配层的 `nearest_neighbor`，min_cost_flow 对应 `pair_min_cost_flow`：
+
+| 条件 | 策略 | 借车失败（旧 → 新） | 缺车站·分钟（旧 → 新） | 排队路线 |
+|---|---|---|---|---|
+| 1 倍需求，max_dispatch=20，种子 42 | 两种 | 41 → 41；28 → 28 | 53.75 → 53.75；16.55 → 16.55 | 0 |
+| 3 倍需求，max_dispatch=60，种子 42–46 均值 | greedy | 36.8 → 28.2 | 25.6 → 14.3 | 每次 1～7 条 |
+| 同上 | min_cost_flow | 66.8 → 51.8 | 85.8 → 54.6 | 每次 8～10 条 |
+
+- 基线全天结果完全不变：全天 62 次检查中只有 4 次遇到忙碌车，且另一辆都空闲，可由空闲车承担；两车空闲时间占 87%～88%，车队不是瓶颈。所以 E 观察到的“queue 始终为 0”在基线参数下本身合理，新规则只在车队成为瓶颈时生效。
+- 高需求下 10 组中 8 组改善、1 组持平（greedy 种子 43）、1 组借车失败变多（min_cost_flow 种子 42：70 → 80，缺车分钟基本不变 99.32 → 99.2）。只有 5 个种子，未做显著性检验。
+- 所有运行均 completed，取车量 = 送车量。
+
 ## 3 安装与复现
 
 ```powershell
@@ -123,7 +150,8 @@ cd ..\campus-B; git worktree remove ..\bike-e2e
 | 确定性 | `test_nearest_neighbor_deterministic`、`test_deterministic_and_input_unchanged_and_fleet_order_irrelevant`、`test_alns_reproducible_and_not_worse_than_initial` | 多次调用、车辆顺序颠倒结果相同，输入不变 | 通过 |
 | 2.2 窗口跨时段 | `test_full_day_window_crosses_period_boundary` | 跨 08:00 边界借车 79 | 通过 |
 | 2.2 截止时刻 | `test_first_shortage_and_full_hand_calculation` | 首次缺车 720，首次满站 780 | 通过 |
-| A 适配 | `test_v2_adapter.py` 6 项 | A 草案格式、忙车跳过、承诺扣除、硬上限与预算、修路 OD 跳过 | 通过 |
+| A 适配 | `test_v2_adapter.py` 11 项 | A 草案格式、承诺扣除、硬上限与预算、修路 OD 跳过；忙碌车辆排队（见 2.5） | 通过 |
+| 忙碌车辆排队 | `test_route_end_hand_calculation`、`test_busy_vehicle_finishing_before_next_check_gets_queued_route`、`test_busy_vehicle_not_queued_when_finishing_after_next_check_or_blocked`、`test_idle_and_busy_vehicles_planned_together_without_double_claims`、`test_old_behaviour_available_for_comparison` | 按时 240+5×6=270；晚到 100 秒顺延到 370；270 < 900 时从 A、270 秒出发规划指定 t1 的路线；晚于下次检查、受阻、已有排队时不规划 | 通过 |
 
 ### 4.2 ALNS 与精确解（`v2-evidence/gap-benchmark.txt`）
 

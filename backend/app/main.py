@@ -138,6 +138,9 @@ def create_app(*, database_url=None, data_profile=None, network_factory=None,
     async def internal_error(request, exc):
         return JSONResponse(status_code=500, content={'code': 'INTERNAL_ERROR', 'message': '内部执行失败', 'details': {}})
 
+    from app.sim.api import register as register_sim
+    register_sim(application, profile)
+
     prefix = '/api/v1'
     def manager(request):
         return request.app.state.manager

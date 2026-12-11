@@ -144,10 +144,17 @@ def route_markup(points):
     coords = " ".join(f"{x},{y}" for x,y in points)
     return ('<g id="cross-campus-route"><title>唯一跨校区路线：主校区南门经上园村路至东校区小西门</title>'
             f'<polyline class="cross-campus-halo" points="{coords}"/>'
-            f'<polyline class="cross-campus-line" points="{coords}"/></g>')
+            f'<polyline class="cross-campus-line" points="{coords}"/><path class="route-arrow" d="M1012 894l8 7-8 6"/><circle id="route-start" cx="733" cy="792" r="5" fill="#fff"/><circle id="route-end" cx="1041" cy="902" r="5" fill="#0284c7"/></g>')
 
 
 def label(x, y, value, kind="place"):
+    if kind == "gate":
+        half = len(value) * 7 + 15
+        return (
+            f'<rect class="gate-pill" x="{x-half:g}" y="{y-15:g}" width="{2*half:g}" height="21" rx="10.5"/>'
+            f'<circle class="gate-dot" cx="{x-half+9:g}" cy="{y-4.5:g}" r="2"/>'
+            f'<text class="gate" x="{x+4:g}" y="{y:g}">{escape(value)}</text>'
+        )
     return f'<text class="{kind}" x="{x}" y="{y}">{escape(value)}</text>'
 
 
@@ -405,19 +412,55 @@ def polygon(coords, color, css=""):
     return f'<polygon class="{css}" fill="{color}" points="{points}"/>'
 
 
+def orthogonal_roof(points):
+    """Fit the outline to the local orthogonal street axes around its centroid."""
+    from math import cos, sin, radians
+
+    cx = sum(x for x, _ in points) / len(points)
+    cy = sum(y for _, y in points) / len(points)
+    angle = radians(-10 if cx > 1000 and cy > 830 else -14)
+    c, s = cos(angle), sin(angle)
+    local = [((x-cx)*c+(y-cy)*s, -(x-cx)*s+(y-cy)*c) for x, y in points]
+    fitted = [list(p) for p in local]
+    for axis in (0, 1):
+        groups = [{i} for i in range(len(local))]
+        for i, p in enumerate(local):
+            j = (i+1) % len(local)
+            q = local[j]
+            if abs(p[axis]-q[axis]) <= abs(p[1-axis]-q[1-axis]):
+                left = next(group for group in groups if i in group)
+                right = next(group for group in groups if j in group)
+                if left is not right:
+                    left.update(right)
+                    groups.remove(right)
+        for group in groups:
+            mean = sum(local[i][axis] for i in group) / len(group)
+            for i in group:
+                fitted[i][axis] = mean
+    return [(round(cx+x*c-y*s, 4), round(cy+x*s+y*c, 4)) for x, y in fitted]
+
+
+def roof_path(points):
+    def toward(a, b):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        ratio = min(.5, 3 / max(1, (dx*dx + dy*dy)**.5))
+        return f"{a[0]+dx*ratio:.2f} {a[1]+dy*ratio:.2f}"
+
+    segments = []
+    for i, point in enumerate(points):
+        start = toward(point, points[i-1])
+        end = toward(point, points[(i+1)%len(points)])
+        segments.append(f'{"L" if i else "M"}{start} Q{point[0]} {point[1]} {end}')
+    return f'<path class="roof" d="{" ".join(segments)} Z"/>'
+
+
 def building(index, item):
     x, y, w, depth, height, category, name = item
-    roof_color, front, side = PALETTE[category]
     base = corners(x,y,w,depth,name)
     roof = [(px,py-height) for px,py in base]
     occupants = ' data-occupants="研究生院、软件学院、电气工程学院"' if name == "逸夫楼" else ""
     parts = [f'<g id="building-{index}" data-category="{category}" data-name="{escape(name, quote=True)}"{occupants}>'
-             f'<title>{escape(name)}{"（研究生院、软件学院、电气工程学院）" if occupants else ""}</title>', polygon(base, front)]
-    for i in range(len(base)):
-        j = (i+1)%len(base)
-        color = front if base[j][0]<base[i][0] else side
-        parts.append(polygon([base[i],base[j],roof[j],roof[i]], color, "wall"))
-    parts.extend([polygon(roof, roof_color, "roof"), "</g>"])
+             f'<title>{escape(name)}</title>', roof_path(orthogonal_roof(roof)), "</g>"]
     return "".join(parts)
 
 
@@ -541,7 +584,7 @@ def road_path_data(lines):
 
 
 def render(show_small_labels=False):
-    parts = ['''<svg xmlns="http://www.w3.org/2000/svg" width="4500" height="3163" viewBox="0 0 1800 1265" role="img" aria-labelledby="map-title">
+    parts = ['''<svg xmlns="http://www.w3.org/2000/svg" width="5400" height="6665" viewBox="-1800 -3600 5400 6665" role="img" aria-labelledby="map-title">
 <title id="map-title">北京交通大学主校区与东校区 2.5D 底图</title>
 <style>
 text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:middle;fill:#243a32;paint-order:stroke;stroke:#f2f4e5;stroke-linejoin:round;stroke-width:3px}
@@ -550,13 +593,69 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
 .campus-road.main-road{stroke-width:11}.road-reference{stroke:#d2d5cf;stroke-width:9}
 .cross-campus-halo,.cross-campus-line{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .cross-campus-halo{stroke:#faf8ee;stroke-width:14}.cross-campus-line{stroke:#007c76;stroke-width:8}
+
+/* Light campus basemap */
+text{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;fill:#475569;stroke:none}
+.place{font-size:14px;font-weight:500;text-shadow:0 0 3px #ffffffe6}
+.district{font-size:22px;font-weight:700;letter-spacing:2px;fill:#64748b;opacity:.45}
+.street{font-size:15px;fill:#7c8a9b}
+.gate{font-size:14px;font-weight:600;fill:#1e293b}
+.gate-pill{fill:#fffffff0;stroke:#cbd5e1}
+.gate-dot{fill:#94a3b8}
+.gate-structure,[data-name="?????"][transform]{display:none}
+svg > rect:first-of-type{fill:#e8ecf2}
+#main-campus,#east-campus{fill:#f3f2ee}
+#housing-background,#xueyuan-background{fill:#eff2f6}
+#central-campus-green,#jixiuyuan > path:first-child,#south-grove > path:first-child,#fanghuayuan > path:first-child{fill:#bce4c2}
+#minghu{fill:#9ed4fa;stroke:#79bcef;stroke-width:1}
+#sports-grounds g[transform] > rect:first-child{fill:#eabfb0}
+#sports-grounds g[transform] > rect:nth-child(2){stroke:#ffffffa6}
+#sports-grounds g[transform] > rect:nth-child(3),#sports-grounds g[transform] > circle{display:none}
+#sports-grounds g[transform] > rect:nth-child(4),.court-lines{fill:#a3deb0;stroke:#ffffffa6}
+#sports-grounds g[transform] + text{fill:#475569}
+#sports-grounds polygon:not(.court-lines){fill:#eabfb0;stroke:#ffffffa6}
+#sports-grounds path{stroke:#ffffffa6}
+#public-roads{fill:#fffdf8;stroke:#cbd5e1;stroke-width:2;stroke-linejoin:round}
+.campus-road{stroke:#fff;filter:drop-shadow(0 0 .7px #d8e0ea)}
+[data-category] > polygon.wall,[data-category] > polygon[class=""]{display:none}
+[data-category] > polygon.roof{fill:#c2d8f2;stroke:#a0bfe5;stroke-width:.8;stroke-linejoin:round;filter:drop-shadow(0 1.5px 2.5px #0f172a0f)}
+.cross-campus-halo{stroke:#ffffffdf;stroke-width:9}
+.cross-campus-line{stroke:#0284c7;stroke-width:5}
+.route-arrow{fill:none;stroke:#0284c7;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.compass{fill:none;stroke:#94a3b8;opacity:.6;stroke-width:2;stroke-linejoin:round}
+[data-category="dorm"] > polygon.roof{fill:#f2d9be;stroke:#dec09f}
+[data-category="public"] > polygon.roof,[data-category="sport"] > polygon.roof{fill:#d9cef0;stroke:#beb0df}
+#xuehuokeng ellipse{fill:#9ed4fa;stroke:#79bcef;stroke-width:1}
+#xuehuokeng path,#century-clock,#south-gate-emblem{display:none}
+#route-start,#route-end{stroke:#0284c7;stroke-width:2.5}
+
+#public-roads{fill:#fff;stroke:#D4DCE6;stroke-width:1;paint-order:stroke fill}
+#minghu,#xuehuokeng ellipse{fill:#9ed4fa;stroke:#79bcef;stroke-width:1}
+.park-trees{fill:#98d1a0}
+.roof{--face:#c2d8f2;--edge:#a0bfe5;fill:var(--face);stroke:var(--edge);stroke-width:1;filter:drop-shadow(0 2.5px 0 var(--edge))}
+[data-category="dorm"] .roof{--face:#f2d9be;--edge:#dec09f}
+[data-category="public"] .roof,[data-category="sport"] .roof{--face:#d9cef0;--edge:#beb0df}
+[data-name$="办公楼"] .roof{--face:#c2d8f2;--edge:#a0bfe5}
+[data-name$="图书馆"] .roof,[data-name="校医院"] .roof,[data-name="主楼"] .roof,[data-name="9号教学楼"] .roof{--face:#bee4df;--edge:#98cec7}
+
+#public-roads,.road-reference,#ninth-teaching-entrance{display:none}
+#visual-road-paths path{fill:none;stroke:var(--road-ink);stroke-width:calc(var(--road-width, 7px) + var(--road-extra));stroke-linejoin:round;stroke-linecap:round}
+#visual-road-paths .main-road{--road-width:11px}
+.road-border-pass{--road-ink:#D4DCE6;--road-extra:2px}
+.road-fill-pass{--road-ink:#fff;--road-extra:0px}
 </style>
 <rect width="1800" height="1265" fill="#dce8ce"/>
 <g id="functional-areas">
  <path id="main-campus" fill="#bcd3aa" d="M162 294 547 224 557 267 1269 82 1328 376 1410 726 775 850 750 786 702 798 727 856 491 884 299 704 234 573 206 505Z"/>
  <path id="east-campus" fill="#bcd3aa" d="M1008 842 1421 764 1517 1201 1183 1181 1066 1124Z"/>
- <path id="housing-background" fill="#c8dbb9" d="M574 230 1194 68 1304 125 567 272Z"/>
+ <path id="housing-background" fill="#c8dbb9" d="M576 228 1188 69 Q1194 67 1200 70 L1286 113 Q1296 118 1284 122 L582 267 Q570 270 572 258Z"/>
  <path id="xueyuan-background" fill="#c8dbb9" d="M1323 105 1454 77 1474 203 1548 204 1550 311 1520 323 1545 428 1432 471 1383 350 1347 306Z"/>
+ <g id="xueyuan-dorms" data-category="dorm" aria-hidden="true">
+  <rect class="roof" x="1353" y="131" width="54" height="22" rx="3" transform="rotate(-12 1380 142)"/>
+  <rect class="roof" x="1372" y="184" width="57" height="22" rx="3" transform="rotate(-12 1400 195)"/>
+  <rect class="roof" x="1405" y="248" width="27" height="53" rx="3" transform="rotate(-12 1418 274)"/>
+  <rect class="roof" x="1461" y="229" width="56" height="22" rx="3" transform="rotate(-12 1489 240)"/>
+ </g>
  <path id="central-campus-green" fill="#a9c99a" d="M615 515 707 494 726 571 744 634 652 655Z"/>
  <g id="xuehuokeng"><ellipse cx="371" cy="503" rx="29" ry="18" fill="#91a783" stroke="#647968" stroke-width="3"/><path d="M344 505Q365 479 397 500M351 508Q371 488 390 503" fill="none" stroke="#d6d8b8" stroke-width="2"/></g>
  <g id="jixiuyuan"><path d="M543 615 619 596 630 629 551 648Z" fill="#9bb78b"/><path d="M557 637Q575 612 599 621L613 611" fill="none" stroke="#f0e8cf" stroke-width="4"/><path d="M561 623l6-8 7 6-5 5zM590 627l7-7 6 5-5 5z" fill="#858c7b"/></g>
@@ -564,8 +663,9 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
   <path id="south-gate-paved-strip" d="M700 666 852 628 879 713 723 754Z" fill="#dfe5dc"/>
   <path id="ninth-teaching-entrance" d="M780 734 811 725 803 700" fill="none" stroke="#becbc5" stroke-width="5"/>
  </g>
- <g id="south-grove"><path d="M647 680 677 670 690 683 706 737 702 749 671 758 658 748 642 694Z" fill="#95b385"/><path d="M655 689 676 746M667 685 691 741" stroke="#6e956b" stroke-width="6" stroke-dasharray="4 7" stroke-linecap="round"/></g>
+ <g id="south-grove"><path d="M647 680 677 670 690 683 706 737 702 749 671 758 658 748 642 694Z" fill="#95b385"/><path d="M660 695 677 739M669 692 688 735" stroke="#6e956b" stroke-width="6" stroke-dasharray="4 7" stroke-linecap="round"/></g>
  <g id="fanghuayuan"><path d="M865 454 991 429 1014 516 890 547Z" fill="#9fb98d"/><path d="M868 527Q895 495 923 504T942 530Q924 550 902 527T872 520" fill="none" stroke="#f4ecd9" stroke-width="3"/></g>
+ <g class="park-trees"><circle cx="643" cy="544" r="4"/><circle cx="652" cy="540" r="5"/><circle cx="695" cy="610" r="5"/><circle cx="903" cy="478" r="5"/><circle cx="914" cy="475" r="4"/><circle cx="973" cy="508" r="5"/></g>
  <path id="minghu" fill="#9abfc8" d="M786 392Q826 382 850 413L851 449Q822 471 795 455Z"/>
 </g>
 <g id="public-roads" fill="#e3e4df" stroke="#b5b8af" stroke-width="2">
@@ -576,7 +676,7 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
  <path id="south-perimeter" d="M0 784Q240 895 433 881L486 910Q744 1144 1184 1180Q1478 1210 1800 1200V1241Q1474 1254 1176 1234Q712 1185 447 930Q215 921 0 832Z"/>
  <path id="gaoliangqiao-south-leg" d="M718 890 751 886 774 1074 738 1055Z"/>
 </g>
-<g id="campus-roads">''']
+<g id="campus-roads"><defs><g id="visual-road-paths"><path id="road-visual-gaoliangqiao" style="--road-width:46px" d="M134 -3620 V0 Q146 256 219 458 Q285 678 476 904"/><path id="road-visual-jiaotong-university-road" style="--road-width:40px" d="M476 904 Q605 881 758 870 Q1200 789 1417 746 L3620 231"/><path id="road-visual-jiaoda-east-road" style="--road-width:50px" d="M1110 -3620 V-880 Q1110 -545 1267 0 Q1302 232 1348 352 Q1376 429 1395 497 L1953 3065"/><path id="road-visual-south-perimeter" style="--road-width:46px" d="M-1820 66 Q-735 491 0 808 Q243 907 446 905 C752 1147 1007 1205 1180 1207 Q1490 1233 1810 1220 L3620 1147"/><path id="road-visual-gaoliangqiao-south-leg" style="--road-width:29px" d="M732 873 Q743 948 756 1064"/><path id="road-visual-shangyuancun" style="--road-width:24px" d="M995 826 Q997 837 999 845 L1068 1203"/><path id="road-visual-west-gate-link" style="--road-width:9px" d="M247 503 L230 507 L226 480"/><path id="road-visual-east-gate-link" style="--road-width:9px" d="M1306 345 L1341 337"/><path id="road-visual-main-south-gate-link" style="--road-width:10px" d="M732 778 L733 792 L754 876"/><path id="road-visual-east-south-gate-link" style="--road-width:9px" d="M1218 1158 L1218 1211"/><path id="road-visual-east-west-gate-link" style="--road-width:9px" d="M1041 902 L1014 903"/>''']
     for i,points in enumerate(orthogonal_centerlines(tuple(CAMPUS_PATHS)),1):
         if i in HIDDEN_ROADS:
             continue
@@ -600,6 +700,7 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
     reviewed = reviewed_road_lines()
     if reviewed and 50 in reviewed:
         parts.append(f'<path id="campus-road-50" class="campus-road main-road" d="{road_path_data(reviewed[50])}"/>')
+    parts.append('</g></defs><use class="road-border-pass" href="#visual-road-paths"/><use class="road-fill-pass" href="#visual-road-paths"/>')
     parts.append(route_markup(CROSS_CAMPUS))
     parts.append('</g><g id="sports-grounds">')
     parts.extend(track(*item) for item in TRACKS)
@@ -628,10 +729,6 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
     parts += ['</g><g id="gates">']
     for item in GATES:
         parts.append(gate(*item))
-    parts.append('<g data-name="主校区南门" transform="translate(733 792) rotate(-14)">'
-                 '<path d="M-24 8V-1Q-24-22 0-24Q24-22 24-1V8H18V0Q18-14 0-15Q-18-14-18 0V8Z" fill="#ae6058" stroke="#743e39" stroke-width="2"/>'
-                 '<path d="M-23-7Q0-30 23-7" fill="none" stroke="#e6a49a" stroke-width="2"/>'
-                 '</g>')
     parts.append('<g id="century-clock" transform="translate(780 609)"><title>世纪钟</title><circle r="5" fill="#c0a078" stroke="#786346"/><path d="M0 -3V0L2 1" stroke="#604b36" fill="none"/></g><g id="south-gate-emblem" transform="translate(700 631)"><title>校徽装饰</title>'
                  '<circle r="12" fill="#ede8d7" stroke="#a78e66" stroke-width="2"/>'
                  '<circle r="8" fill="#8d4540"/><path d="M-4 2H4M-3-1L0-4 3-1M0-4V4" fill="none" stroke="#fff3d8"/></g>')
@@ -641,12 +738,12 @@ text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;text-anchor:mid
         (1217,722,"主校区","district"),(1360,820,"东校区","district"),
         (1084,801,"交通大学路","street"),(1465,533,"交大东路","street"),
         (361,776,"高粱桥斜街","street"),(1030,988,"上园村路","street"),
-        (733,821,"主校区南门","gate"),
+        (690,830,"主校区南门","gate"),
         (372,507,"学活坑","place"),(585,623,"积秀园","place"),(674,570,"劳动花园","place"),
-        (786,603,"世纪钟","place small-label"),(673,718,"南门小树林","place"),(931,488,"芳华园","place"),(821,434,"明湖","place"),(1452,1015,"北","district"),
+        (786,603,"世纪钟","place small-label"),(650,752,"南门小树林","place"),(931,488,"芳华园","place"),(821,434,"明湖","place"),(1452,1015,"北","district"),
     ]:
         parts.append(label(x,y,name,kind))
-    parts.append('<path d="M1460 1068 1451 1031m-5 12 5-12 10 8" fill="none" stroke="#34584b" stroke-width="3"/></g></svg>')
+    parts.append('<g class="compass"><circle cx="1452" cy="1045" r="17"/><path d="M1452 1033l6 20-6-4-6 4z"/></g></g></svg>')
     return "\n".join(parts) + "\n"
 
 

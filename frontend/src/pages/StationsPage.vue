@@ -1,164 +1,121 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { api, ApiError, message } from '../api'
-import { campusNames, stationError, stationStatus } from '../domain'
-import { useConfig } from '../stores/config'
-import { useRuntime } from '../stores/runtime'
-import type { Campus, Point, Station, StationCreate, StationPatch } from '../types'
-import CampusMap from '../components/CampusMap.vue'
-import Modal from '../components/Modal.vue'
+import { computed, onActivated, onMounted, ref } from 'vue'
+import SimMap from '../components/SimMap.vue'
+import { api } from '../sim/api'
+import { zoneColor } from '../sim/format'
+import { reloadStations, sim } from '../sim/store'
+import type { Point, StationsView } from '../sim/types'
 
-const config = useConfig()
-const run = useRuntime()
-const campus = ref<Campus | ''>('')
-const selected = ref('')
-const draft = ref<StationCreate | null>(null)
-const choosing = ref(false)
-const editMode = ref(false)
-const itemToDelete = ref<Station | null>(null)
-const related = ref(false)
-const saving = ref(false)
+const view = ref<StationsView | null>(null)
 const error = ref('')
-const notice = ref('')
-const locked = computed(() => run.busy || run.pending || saving.value)
-const filtered = computed(() => config.stations.filter(station => !campus.value || station.campus === campus.value))
-const current = computed(() => config.stations.find(station => station.id === selected.value))
+const saving = ref<string | null>(null)
+const selected = ref<string | null>(null)
+const placing = ref(false)
+const filter = ref<'all' | 'active' | 'inactive'>('all')
+const ZONE_NOTE: Record<string, string> = {
+  宿舍: '上课前借车、下课和饭后还车', 教学: '每节课到达 ≈ 0.8 × 车位数', 图书馆: '饭后与晚间自习',
+  食堂: '饭点集中还车、饭后借车', 体育: '下午运动', 活动: '只受大型活动影响', 办公: '不参与日常通勤',
+}
 
-async function change(work: () => Promise<void>) {
-  if (locked.value) return
-  saving.value = true
-  error.value = notice.value = ''
-  try { await work() } catch (failure) { error.value = message(failure) }
-  finally { saving.value = false }
+async function load() {
+  try { view.value = await api.stations(); error.value = '' } catch (e) { error.value = (e as Error).message }
 }
-function update(station: Station) {
-  const exists = config.stations.some(item => item.id === station.id)
-  config.stations = exists ? config.stations.map(item => item.id === station.id ? station : item) : [...config.stations, station]
-  selected.value = station.id
-  if (campus.value && campus.value !== station.campus) campus.value = station.campus
-  notice.value = '已保存 ' + station.name + '，道路标准坐标（' + station.x.toFixed(1) + '，' + station.y.toFixed(1) + '）。'
+onMounted(load)
+onActivated(load)
+
+const rows = computed(() => (view.value?.stations ?? [])
+  .filter(s => filter.value === 'all' || (filter.value === 'active') === s.active)
+  .sort((a, b) => Number(b.active) - Number(a.active) || a.campus.localeCompare(b.campus) || a.id.localeCompare(b.id)))
+const busy = computed(() => !!sim.run && ['running', 'paused', 'completed', 'stopped'].includes(sim.run.status))
+
+async function apply(task: () => Promise<StationsView>, id: string) {
+  saving.value = id
+  try {
+    view.value = await task()
+    error.value = ''
+    await reloadStations()
+  } catch (e) {
+    const message = (e as Error).message
+    await load()
+    error.value = message        // load 成功会清空错误，这里再写回
+  } finally { saving.value = null }
 }
-function open(station?: Station, point?: Point) {
-  error.value = ''
-  editMode.value = Boolean(station)
-  draft.value = station ? {
-    id: station.id, name: station.name, campus: station.campus, zone: station.zone, x: station.x, y: station.y,
-    capacity: station.capacity, initial_stock: station.initial_stock, active: station.active,
-  } : {
-    id: crypto.randomUUID(), name: '', campus: campus.value || 'main', zone: '',
-    x: point?.[0] ?? 0, y: point?.[1] ?? 0, capacity: 20, initial_stock: 10, active: true,
+function patch(id: string, field: string, raw: string | boolean) {
+  const value = typeof raw === 'boolean' || field === 'name' || field === 'zone' ? raw : Math.round(Number(raw))
+  if (typeof value === 'number' && !Number.isFinite(value)) return
+  apply(() => api.patchStation(id, { [field]: value }), id)
+}
+/** 把点击位置投影到最近的道路上（离道路太远则提示），保证新站点在路网上。 */
+function snap([x, y]: Point): Point | null {
+  let best: { d: number; p: Point } | null = null
+  for (const road of sim.setup?.roads.edges ?? []) {
+    for (let i = 1; i < road.polyline.length; i++) {
+      const [ax, ay] = road.polyline[i - 1], [bx, by] = road.polyline[i]
+      const len = (bx - ax) ** 2 + (by - ay) ** 2
+      const t = len ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len)) : 0
+      const p: Point = [ax + t * (bx - ax), ay + t * (by - ay)]
+      const d = Math.hypot(p[0] - x, p[1] - y)
+      if (!best || d < best.d) best = { d, p }
+    }
   }
+  return best && best.d <= 150 ? best.p : null
 }
 function place(point: Point) {
-  if (locked.value) return
-  choosing.value = false
-  open(undefined, point)
+  placing.value = false
+  const onRoad = snap(point)
+  if (!onRoad) { error.value = '请点在道路附近（新站点会自动放到最近的道路上）'; return }
+  apply(() => api.createStation({ x: onRoad[0], y: onRoad[1], zone: '教学', capacity: 40, initial_stock: 0 }), 'new')
 }
-function save() {
-  if (!draft.value || locked.value) return
-  const input = { ...draft.value, name: draft.value.name.trim(), zone: draft.value.zone.trim() }
-  error.value = stationError(input, config.map)
-  if (error.value) return
-  void change(async () => {
-    const { id, ...fields } = input
-    update(editMode.value ? await api.stations.update(id, fields) : await api.stations.create(input))
-    draft.value = null
-  })
-}
-function move(id: string, [x, y]: Point) {
-  selected.value = id
-  const patch: StationPatch = { x, y }
-  void change(async () => { update(await api.stations.update(id, patch)) })
-}
-function openDelete(station: Station) {
-  error.value = ''
-  itemToDelete.value = station
-  related.value = config.scenarios.some(scenario => scenario.od_demands.some(od => od.origin_id === station.id || od.destination_id === station.id))
-}
-function deleteStation() {
-  const station = itemToDelete.value
-  if (!station) return
-  void change(async () => {
-    try {
-      await api.stations.remove(station.id, '?clear_related_od=' + related.value)
-      config.stations = config.stations.filter(item => item.id !== station.id)
-      if (related.value) config.scenarios = (await api.scenarios.list()).items
-      if (selected.value === station.id) selected.value = ''
-      itemToDelete.value = null
-      notice.value = '已删除 ' + station.name + '。'
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.code === 'RELATED_OD') related.value = true
-      throw failure
-    }
-  })
-}
+function remove(id: string) { apply(() => api.deleteStation(id), id) }
 </script>
 
 <template>
-  <section class="page-heading">
-    <div><h1>停车点管理</h1><p>配置初始容量与库存。可在地图上拖动站点，保存时由道路服务校准位置。</p></div>
-    <div class="toolbar"><button :disabled="locked || !config.map" @click="choosing = !choosing">{{ choosing ? '取消地图选址' : '在地图上选址' }}</button>
-      <button class="primary" :disabled="locked || !config.map" @click="open()">新增停车点</button></div>
-  </section>
-  <p v-if="run.busy" class="banner warning">运行槽不可编辑，空闲后可修改停车点。</p>
-  <p v-if="choosing" class="banner" role="status">在地图上点击新站点位置，再填写站点信息。</p>
-  <p v-if="error && !draft && !itemToDelete" class="banner error" role="alert">{{ error }}</p>
-  <p v-if="notice" class="banner" role="status">{{ notice }}</p>
-  <div class="management-grid">
-    <section class="panel map-panel">
-      <header class="section-head"><h2>停车点分布</h2></header>
-      <CampusMap v-if="config.map" :info="config.map" :roads="config.roads" :stations="filtered"
-        :selected="selected" :choosing="choosing && !locked" :editable="!locked && !choosing"
-        @select="selected = $event" @place="place" @move="move" />
-      <p v-else class="empty-state">暂无地图</p>
-      <div v-if="current" class="map-selection">
-        <strong>{{ current.name }}</strong><span>{{ campusNames[current.campus] }}</span>
-        <span class="pill" :class="stationStatus(current).key">{{ stationStatus(current).label }}</span>
-        <span>初始 {{ current.initial_stock }} / {{ current.capacity }} 辆</span>
-        <button :disabled="locked" @click="open(current)">编辑</button>
+  <div v-if="sim.setup" class="stations-page">
+    <section class="stage">
+      <div class="station-summary" v-if="view">
+        <div><span>启用站点</span><b>{{ view.summary.active }}<i class="unit">/ {{ view.stations.length }}</i></b></div>
+        <div title="各站早 7 点库存之和"><span>单车总数</span><b>{{ view.summary.bikes }}</b></div>
+        <div><span>车位总数</span><b>{{ view.summary.docks }}</b></div>
+        <div title="决定每节课的人流规模"><span>教学楼车位</span><b>{{ view.summary.class_size }}</b></div>
+        <div title="需求强度 1× 时"><span>工作日骑行</span><b>{{ view.summary.weekday_trips }}<i class="unit">次/天</i></b></div>
+      </div>
+      <div class="map-wrap">
+        <SimMap :width="sim.setup.map.width" :height="sim.setup.map.height" :image-url="sim.setup.map.image_url"
+          :profile="sim.setup.map.profile" :roads="sim.setup.roads.edges" :stations="view?.stations ?? []"
+          :vehicles="[]" :routes="[]" :events="[]" :selected="selected" editing :placing="placing"
+          @select="id => (selected = id)" @place="place" />
+        <div class="place-bar">
+          <button :class="placing ? 'primary' : ''" :disabled="busy" @click="placing = !placing">
+            {{ placing ? '点击地图上的道路放置站点…（再点取消）' : '＋ 新建站点' }}</button>
+        </div>
       </div>
     </section>
-    <section class="panel">
-      <header class="section-head"><h2>停车点列表 <small>{{ filtered.length }}</small></h2>
-        <select v-model="campus" aria-label="筛选校区" @change="selected = ''">
-          <option value="">全部校区</option>
-          <option v-for="(label, value) in campusNames" :key="value" :value="value">{{ label }}</option>
-        </select>
+    <aside class="side station-side">
+      <header class="row between">
+        <h2 title="工作日需求由站点属性和车位数自动生成；早 7 点库存是仿真开始时的车辆分布">站点设置</h2>
+        <select v-model="filter"><option value="all">全部</option><option value="active">已启用</option><option value="inactive">未启用</option></select>
       </header>
-      <div v-if="filtered.length" class="station-list">
-        <article v-for="station in filtered" :key="station.id" :class="{ 'selected-row': selected === station.id }">
-          <button class="station-select" :aria-pressed="selected === station.id" @click="selected = station.id">
-            <strong>{{ station.name }}</strong><span>{{ campusNames[station.campus] }} · {{ station.initial_stock }} / {{ station.capacity }} 辆</span>
-          </button>
-          <span class="pill" :class="stationStatus(station).key">{{ stationStatus(station).label }}</span>
-          <button class="text-button" :disabled="locked" :aria-label="'编辑 ' + station.name" @click="open(station)">编辑</button>
-          <button class="text-button danger" :disabled="locked" :aria-label="'删除 ' + station.name" @click="openDelete(station)">删除</button>
-        </article>
+      <p v-if="busy" class="error">仿真占用中，请先在仿真页重置</p>
+      <p v-if="error" class="error">{{ error }}</p>
+      <div class="scroll">
+        <table class="station-table">
+          <thead><tr><th>启用</th><th>名称</th><th>属性</th><th>车位</th><th>早 7 点</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="s in rows" :key="s.id" :class="{ off: !s.active, on: s.id === selected, saving: saving === s.id }" @click="selected = s.id">
+              <td><input type="checkbox" :checked="s.active" :disabled="busy" @change="patch(s.id, 'active', ($event.target as HTMLInputElement).checked)" /></td>
+              <td><input class="name" :value="s.name" :disabled="busy" :title="`${s.id} · ${s.campus === 'main' ? '主校区' : '东校区'}`"
+                @change="patch(s.id, 'name', ($event.target as HTMLInputElement).value)" /></td>
+              <td><select :value="s.zone" :disabled="busy" :style="{ borderLeft: '4px solid ' + zoneColor(s.zone) }" :title="ZONE_NOTE[s.zone]"
+                  @change="patch(s.id, 'zone', ($event.target as HTMLSelectElement).value)">
+                  <option v-for="z in view?.zones" :key="z" :value="z">{{ z }}</option></select></td>
+              <td><input type="number" min="1" max="500" :value="s.capacity" :disabled="busy" @change="patch(s.id, 'capacity', ($event.target as HTMLInputElement).value)" /></td>
+              <td><input type="number" min="0" :max="s.capacity" :value="s.initial_stock" :disabled="busy" @change="patch(s.id, 'initial_stock', ($event.target as HTMLInputElement).value)" /></td>
+              <td><button v-if="s.id.startsWith('U')" class="ghost small danger" :disabled="busy" @click.stop="remove(s.id)">删除</button></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <p v-else class="empty-state">暂无停车点</p>
-    </section>
+    </aside>
   </div>
-  <Modal v-if="draft" :title="editMode ? '编辑停车点' : '新增停车点'" :locked="saving" @close="draft = null">
-    <form novalidate @submit.prevent="save">
-      <fieldset :disabled="locked" class="fields fields-2">
-        <label class="field">站点名称<input v-model="draft.name" maxlength="128" required /></label>
-        <label class="field">区域<input v-model="draft.zone" maxlength="128" required /></label>
-        <label class="field">校区<select v-model="draft.campus"><option v-for="(label, value) in campusNames" :key="value" :value="value">{{ label }}</option></select></label>
-        <label class="check"><input v-model="draft.active" type="checkbox" />启用站点</label>
-        <label class="field">X（像素）<input v-model.number="draft.x" type="number" min="0" step="any" /></label>
-        <label class="field">Y（像素）<input v-model.number="draft.y" type="number" min="0" step="any" /></label>
-        <label class="field">容量（辆）<input v-model.number="draft.capacity" type="number" min="1" step="1" /></label>
-        <label class="field">初始库存（辆）<input v-model.number="draft.initial_stock" type="number" min="0" step="1" /></label>
-      </fieldset>
-      <p v-if="error" class="banner error" role="alert">{{ error }}</p>
-      <footer class="toolbar dialog-actions"><button type="button" :disabled="saving" @click="draft = null">取消</button>
-        <button class="primary" :disabled="locked">{{ saving ? '正在保存…' : '保存停车点' }}</button></footer>
-    </form>
-  </Modal>
-  <Modal v-if="itemToDelete" :title="'删除 ' + itemToDelete.name + '？'" :locked="saving" @close="itemToDelete = null">
-    <p>{{ related ? '该站点关联了 OD 需求。确认后同时清除关联的 OD。' : '删除后，该站点将从当前配置中移除。' }}</p>
-    <p v-if="error" class="banner error" role="alert">{{ error }}</p>
-    <footer class="toolbar dialog-actions"><button :disabled="saving" @click="itemToDelete = null">取消</button>
-      <button class="danger filled" :disabled="locked" @click="deleteStation">{{ related ? '删除站点及关联 OD' : '删除停车点' }}</button></footer>
-  </Modal>
+  <div v-else class="loading">{{ sim.error || '正在连接后端…' }}</div>
 </template>

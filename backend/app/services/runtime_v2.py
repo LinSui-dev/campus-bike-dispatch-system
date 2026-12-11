@@ -4,6 +4,7 @@ Use in an independent app/process/DB; do not attach this unfrozen state to v1 HT
 One service owns its slot, all stepping/controls/merging share one RLock.
 """
 from copy import deepcopy
+import bisect
 import threading
 import time
 from uuid import uuid4
@@ -30,16 +31,22 @@ class V2RunService:
         self.shutdown=threading.Event()
         self.worker=None
         self.next_tick=0
+        # 显示缓冲：计算线程最多领先画面 LOOKAHEAD_SEC 秒（按当前倍速折算为仿真时间），
+        # 画面按真实时钟匀速推进并从逐步快照中取帧。规划这类较慢的步骤被缓冲吸收，画面不再停顿。
+        self.display={}
         metadata.create_all(store.engine)
         self.scenarios=ScenarioMergeService(self)
         if auto_advance:
             self.worker=threading.Thread(target=self._work,name='v2-owner',daemon=True)
             self.worker.start()
+            self.presenter=threading.Thread(target=self._present,name='v2-display',daemon=True)
+            self.presenter.start()
 
     def close(self):
         self.shutdown.set()
         if self.worker:
             self.worker.join()
+            self.presenter.join()
         # Incomplete experiments are never persisted by shutdown.
 
     def idle(self):
@@ -67,7 +74,7 @@ class V2RunService:
             samples.append(snapshot)
         return snapshot
 
-    def start(self,request_id,config,*,options=None):
+    def start(self,request_id,config,*,options=None,planner=None,observer=None,observe_interval_sec=300):
         validate('ConfigSnapshot',config)
         options=deepcopy(options or {})
         payload=fingerprint({'config':config,'options':options})
@@ -86,13 +93,16 @@ class V2RunService:
                 self.mode='interactive'
                 run_id=str(uuid4())
                 engine=CampusFlowEngine(run_id,config,self.query_factory(deepcopy(config)),
-                    self.dispatcher_factory(),options=options,planner=self.planner)
+                    self.dispatcher_factory(),options=options,planner=planner or self.planner,observer=observer,
+                    observe_interval_sec=observe_interval_sec)
                 engine.step()
                 engine.record_command('start',{'request_id':request_id},{'run_id':run_id})
                 self.run_id=run_id
                 self.engines[run_id],self.created[run_id]=engine,utc_now()
                 self.configs[run_id],self.options[run_id]=deepcopy(engine.config),options
                 self.states[run_id]=[]
+                if self.worker:
+                    self.display[run_id]=0.0
                 self.next_tick=time.monotonic()+engine.step_sec/engine.current_speed
                 result=self._sample(engine)
                 self.receipts[request_id]=payload,deepcopy(result)
@@ -114,6 +124,7 @@ class V2RunService:
             engine=self._engine(run_id)
             result=engine.dispatch(request_id)
             self._sample(engine)
+            self.flush(run_id)
             return result
 
     def supply_demand(self,run_id):
@@ -213,6 +224,7 @@ class V2RunService:
                 raise DomainError('INVALID_STATE','异常v2运行不能保存',status=409)
             if engine.status in ('running','paused'):
                 engine.status='stopped'
+            self.flush(run_id)
             if not engine.commands or engine.commands[-1]['action']!=action or engine.commands[-1]['payload']!=command:
                 engine.record_command(action,command,{'status':engine.status,'save_requested':should_save})
             self._sample(engine)
@@ -234,15 +246,61 @@ class V2RunService:
                 raise DomainError('NOT_FOUND','v2历史不存在',status=404)
             return deepcopy(dict(row))
 
+    LOOKAHEAD_SEC=1.5
+
     def _work(self):
-        while not self.shutdown.wait(0.02):
+        """计算线程：只要领先画面不足缓冲量就继续推进（不按真实时钟限速）。"""
+        while not self.shutdown.is_set():
+            busy=False
             with self.lock:
-                if not self.run_id or self.save_error:
+                if self.run_id and not self.save_error:
+                    engine=self._engine(self.run_id)
+                    shown=self.display.get(engine.run_id,engine.now)
+                    if engine.status=='running' and engine.now<shown+engine.current_speed*self.LOOKAHEAD_SEC:
+                        self.advance()
+                        busy=True
+            if not busy:
+                self.shutdown.wait(0.01)
+
+    def _present(self):
+        """显示线程：按倍速匀速推进画面时刻，不超过已算出的最新一步；不需要引擎锁。"""
+        last=time.monotonic()
+        while not self.shutdown.wait(0.02):
+            now=time.monotonic()
+            dt,last=now-last,now
+            for run_id,shown in list(self.display.items()):
+                engine=self.engines.get(run_id)
+                samples=self.states.get(run_id)
+                if engine is None or not samples:
+                    self.display.pop(run_id,None)
                     continue
-                engine=self._engine(self.run_id)
-                if engine.status=='running' and time.monotonic()>=self.next_tick:
-                    self.advance()
-                    self.next_tick=time.monotonic()+engine.step_sec/engine.current_speed
+                latest=samples[-1]['sim_time_sec']
+                playing=engine.status=='running' or (engine.status=='completed' and shown<latest)
+                if playing:
+                    self.display[run_id]=min(latest,shown+dt*engine.current_speed)
+
+    def flush(self,run_id):
+        """画面立即追上计算进度（单步、立即规划、结束等操作之后）。"""
+        if run_id in self.display and run_id in self.engines:
+            self.display[run_id]=float(self.engines[run_id].now)
+
+    def view(self,run_id):
+        """当前画面对应的快照。有显示缓冲时不取引擎锁，规划进行中也能立即返回。"""
+        shown=self.display.get(run_id)
+        if shown is None:
+            with self.lock:
+                return self._engine(run_id).snapshot()
+        engine=self._engine(run_id)
+        samples=self.states.get(run_id) or []
+        if not samples:
+            with self.lock:
+                return engine.snapshot()
+        i=bisect.bisect_right(samples,shown,key=lambda s:s['sim_time_sec'])-1
+        frame=samples[max(i,0)]
+        status=engine.status
+        if status=='completed' and frame['sim_time_sec']<samples[-1]['sim_time_sec']:
+            status='running'          # 计算已结束，画面还在播放
+        return frame|{'status':status,'context':frame['context']|{'current_speed':engine.current_speed}}
 
     def run_once(self,request_id,config,*,options=None):
         """Internal synchronous single-run callback. v2 batch slot/wire DTO awaits E/B agreement."""

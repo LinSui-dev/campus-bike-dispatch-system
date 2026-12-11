@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import math
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
@@ -126,6 +127,7 @@ class StationBook:
         other._commits = {sid: list(c) for sid, c in self._commits.items()}
         other.hard_pickup = None if self.hard_pickup is None else dict(self.hard_pickup)
         other.hard_dropoff = None if self.hard_dropoff is None else dict(self.hard_dropoff)
+        other._series_cache = self.__dict__.setdefault("_series_cache", {})
         return other
 
     def _checkpoints(self, sid: str, t: int) -> list[int]:
@@ -136,26 +138,84 @@ class StationBook:
     def _delta_until(self, sid: str, t: int) -> int:
         return sum(d for c, d in self._commits[sid] if c <= t)
 
-    def pickup_limit(self, sid: str, t: int) -> int:
-        """t 时刻最多能取几辆：之后任何时刻预计库存都不能被取成负数。"""
+    def _series(self, sid: str):
+        """(轨迹时刻, 预计库存, 预计空位)；只读，按站缓存并在副本间共享。"""
+        cache = self.__dict__.setdefault("_series_cache", {})
+        hit = cache.get(sid)
+        if hit is None:
+            path = self.forecasts[sid].path
+            cap = self.capacity[sid]
+            hit = ([p[0] for p in path], [p[1] for p in path], [cap - p[1] - p[2] for p in path])
+            cache[sid] = hit
+        return hit
+
+    def _low(self, sid: str, t: int, values: list[float]) -> float:
+        """min over c ∈ {t} ∪ 承诺时刻≥t ∪ 轨迹时刻≥t 的 values(c) + 截至 c 的承诺累计。
+
+        与逐点计算（_checkpoints + stock_at + _delta_until）结果相同：按承诺时刻把 [t, ∞) 切成几段，
+        段内承诺累计不变，只需对轨迹值切片取最小。路线搜索中每次规划要调用上百万次。"""
+        times = self._series(sid)[0]
+        commits = self._commits[sid]
+        delta = sum(d for c, d in commits if c <= t)
+        cuts = sorted({c for c, _ in commits if c > t})
+        low = math.inf
+        start = t
+        n = len(times)
+        for k in range(len(cuts) + 1):
+            i = max(bisect.bisect_right(times, start) - 1, 0)
+            end = bisect.bisect_left(times, cuts[k]) if k < len(cuts) else n
+            seg = min(values[i:max(end, i + 1)])
+            low = min(low, seg + delta)
+            if k < len(cuts):
+                start = cuts[k]
+                delta += sum(d for c, d in commits if c == start)
+        return low
+
+    def pickup_limit(self, sid: str, t: int, hard: bool = True) -> int:
+        """t 时刻最多能取几辆：之后任何时刻预计库存都不能被取成负数。
+        hard=False 用于候车装车：取的是 t 时刻预计已停进来的车，不受执行方“当前库存”上限约束。"""
         fc = self.forecasts[sid]
-        low = min(fc.stock_at(c) + self._delta_until(sid, c) for c in self._checkpoints(sid, t))
+        if fc.path:
+            low = self._low(sid, t, self._series(sid)[1])
+        else:
+            low = min(fc.stock_at(c) + self._delta_until(sid, c) for c in self._checkpoints(sid, t))
         limit = max(0, math.floor(low + EPS))
-        return limit if self.hard_pickup is None else min(limit, self.hard_pickup.get(sid, 0))
+        return limit if self.hard_pickup is None or not hard else min(limit, self.hard_pickup.get(sid, 0))
 
     def dropoff_limit(self, sid: str, t: int) -> int:
         """t 时刻最多能送几辆：之后任何时刻预计空位都不能被占成负数。"""
         fc = self.forecasts[sid]
         cap = self.capacity[sid]
-        low = min(cap - fc.stock_at(c) - fc.reserved_at(c) - self._delta_until(sid, c)
-                  for c in self._checkpoints(sid, t))
+        if fc.path:
+            # 空位 = cap − 库存 − 预留 − 承诺 → 对 −承诺 取同样的分段最小
+            low = self._low_free(sid, t)
+        else:
+            low = min(cap - fc.stock_at(c) - fc.reserved_at(c) - self._delta_until(sid, c)
+                      for c in self._checkpoints(sid, t))
         limit = max(0, math.floor(low + EPS))
         return limit if self.hard_dropoff is None else min(limit, self.hard_dropoff.get(sid, 0))
 
-    def commit(self, sid: str, t: int, delta: int) -> None:
-        """delta>0 送入，<0 取走。"""
+    def _low_free(self, sid: str, t: int) -> float:
+        times, _, free = self._series(sid)
+        commits = self._commits[sid]
+        delta = sum(d for c, d in commits if c <= t)
+        cuts = sorted({c for c, _ in commits if c > t})
+        low = math.inf
+        start = t
+        n = len(times)
+        for k in range(len(cuts) + 1):
+            i = max(bisect.bisect_right(times, start) - 1, 0)
+            end = bisect.bisect_left(times, cuts[k]) if k < len(cuts) else n
+            low = min(low, min(free[i:max(end, i + 1)]) - delta)
+            if k < len(cuts):
+                start = cuts[k]
+                delta += sum(d for c, d in commits if c == start)
+        return low
+
+    def commit(self, sid: str, t: int, delta: int, staged: bool = False) -> None:
+        """delta>0 送入，<0 取走。staged：候车取车，不占执行方的当前库存上限。"""
         self._commits[sid].append((t, delta))
-        if delta < 0 and self.hard_pickup is not None:
+        if delta < 0 and self.hard_pickup is not None and not staged:
             self.hard_pickup[sid] = self.hard_pickup.get(sid, 0) + delta
         if delta > 0 and self.hard_dropoff is not None:
             self.hard_dropoff[sid] = self.hard_dropoff.get(sid, 0) - delta
@@ -198,7 +258,9 @@ class Planner:
     """持有共享状态：oracle、book、时间窗与参数。各构造方法都通过 add_stop 追加停靠点。"""
 
     def __init__(self, oracle: RouteOracle, book: StationBook, now_sec: int, window_end: int,
-                 handling_per_bike: float, pickup_budget: int | None = None):
+                 handling_per_bike: float, pickup_budget: int | None = None,
+                 staging_max_wait_sec: int = 0):
+        self.staging_max_wait = int(staging_max_wait_sec)   # 候车装车最长等待；0 = 不候车
         self.oracle = oracle
         self.book = book
         self.now = int(now_sec)
@@ -211,49 +273,81 @@ class Planner:
         travel = self.oracle.travel_sec(cursor.station_id, sid, cursor.time_sec)
         return None if travel is None else cursor.time_sec + travel
 
+    def _pickup_cap(self, cursor: VehicleCursor, sid: str, want: int, reason: str, t: int, hard: bool) -> int:
+        q = min(want, cursor.capacity - cursor.load, self.book.pickup_limit(sid, t, hard=hard))
+        if reason == SURPLUS:
+            q = min(q, self.book.surplus.get(sid, 0))
+        if self.pickup_budget is not None:
+            q = min(q, self.pickup_budget)
+        return q
+
+    def staging_time(self, cursor: VehicleCursor, sid: str, want: int, eta: int) -> tuple[int, int]:
+        """候车装车：车可以提前到满站风险站等着，等上课前的到站高峰把车送进来再装。
+
+        在 [到站时刻, min(预计满站时刻, 到站+最长等待)] 内逐步试探开始装车的时刻 s，
+        取可装数量最多的 s（数量相同取最早）。预计满站之前装走，正好给后到的人腾出车位。
+        返回 (s, 数量)；不候车时 s = eta。候车取的是届时才停进来的车，不受“当前库存”硬上限约束。
+        """
+        best = (eta, self._pickup_cap(cursor, sid, want, SURPLUS, eta, hard=True))
+        full = self.book.first_full.get(sid)
+        if self.staging_max_wait <= 0 or full is None or full <= eta:
+            return best
+        last = min(full, eta + self.staging_max_wait, self.window_end)
+        t = eta + self.step
+        while t <= last:
+            q = self._pickup_cap(cursor, sid, want, SURPLUS, t, hard=False)
+            if q > best[1]:
+                best = (t, q)
+            t += self.step
+        return best
+
     def add_stop(self, cursor: VehicleCursor, sid: str, action: str, quantity: int, reason: str) -> dict | None:
         """按当前位置计算到达时刻，截断数量后追加；数量截断为 0 或不可达时不追加，返回 None。"""
         eta = self.eta(cursor, sid)
         if eta is None:
             return None
+        ready = eta
         if action == PICKUP:
-            quantity = min(quantity, cursor.capacity - cursor.load, self.book.pickup_limit(sid, eta))
             if reason == SURPLUS:
-                quantity = min(quantity, self.book.surplus.get(sid, 0))
-            if self.pickup_budget is not None:
-                quantity = min(quantity, self.pickup_budget)
+                ready, quantity = self.staging_time(cursor, sid, quantity, eta)
+            else:
+                quantity = self._pickup_cap(cursor, sid, quantity, reason, eta, hard=True)
         else:
             quantity = min(quantity, cursor.load, self.book.dropoff_limit(sid, eta))
             if reason == DEFICIT:
                 quantity = min(quantity, self.book.deficit.get(sid, 0))
         if quantity <= 0:
             return None
-        depart = eta + handling_sec(quantity, self.handling, self.step)
+        depart = ready + handling_sec(quantity, self.handling, self.step)
         cursor.load += quantity if action == PICKUP else -quantity
         if action == PICKUP and self.pickup_budget is not None:
             self.pickup_budget -= quantity
-        self.book.commit(sid, eta, -quantity if action == PICKUP else quantity)
+        self.book.commit(sid, ready, -quantity if action == PICKUP else quantity, staged=ready > eta)
         if reason == SURPLUS:
             self.book.surplus[sid] -= quantity
         elif reason == DEFICIT:
             self.book.deficit[sid] -= quantity
         deadline = self.book.deadline(sid, reason)
         stop = {"seq": len(cursor.stops) + 1, "station_id": sid, "action": action,
-                "quantity": quantity, "reason": reason, "eta_sec": eta, "depart_sec": depart,
+                "quantity": quantity, "reason": reason, "eta_sec": eta, "ready_sec": ready,
+                "wait_sec": ready - eta, "depart_sec": depart,
                 "load_after": cursor.load, "deadline_sec": deadline,
-                "late_sec": max(0, eta - deadline) if deadline is not None else 0}
+                "late_sec": max(0, ready - deadline) if deadline is not None else 0}
         cursor.stops.append(stop)
         cursor.station_id, cursor.time_sec = sid, depart
         return stop
 
     def unload(self, cursor: VehicleCursor) -> None:
-        """把车上剩余载量送出：先送缺口站，再送任意有空位的站，按 (到达时刻, id) 选最近。"""
+        """把车上剩余载量送出：先送缺口站，再送不会满站的站，最后才是任意有空位的站；按 (到达时刻, id) 选最近。"""
         while cursor.load > 0:
             best = None
-            for reason in (DEFICIT, UNLOAD):
+            # 先送缺口站；再卸到不会满的站；实在没有才卸到预计会满的站（避免把刚腾走的车又卸回去）
+            for reason, avoid_full in ((DEFICIT, False), (UNLOAD, True), (UNLOAD, False)):
                 options = []
                 for sid in sorted(self.book.capacity):
                     if reason == DEFICIT and self.book.deficit.get(sid, 0) <= 0:
+                        continue
+                    if avoid_full and self.book.overflow.get(sid, 0) > 0:
                         continue
                     eta = self.eta(cursor, sid)
                     if eta is None or self.book.dropoff_limit(sid, eta) <= 0:
@@ -308,7 +402,9 @@ def pair_legs(allocation: Mapping[tuple[str, str], int], distance: Mapping[tuple
 def build_nearest_neighbor(planner: Planner, cursors: list[VehicleCursor]) -> None:
     """每次让最早空闲的车选下一站：在可行的取 / 送停靠点中，选 “数量 / (行驶+装卸+一步)” 最大的。
 
-    取车前要求剩余缺口总量大于当前载量，避免取了没处送；没有可行停靠点时卸空并结束该车。
+    取车有两个目的：给缺口站供车（不超过还没送出的缺口），或给预计满站的站腾位（不超过溢出量）；
+    开启候车装车时，腾位取车可以提前到站等车停进来（见 Planner.staging_time），等待时间计入代价。
+    没有可行停靠点时卸空并结束该车。
     同分按 (到达时刻, 站点 id, 动作) 决定，保证确定性。
     """
     for cursor in cursors:
@@ -332,6 +428,12 @@ def _next_stop(planner: Planner, cursor: VehicleCursor, fleet: list[VehicleCurso
     # 还没送出的缺口 = 剩余缺口 - 所有车上已装、准备去送的车；否则多辆车会为同一个缺口重复取车
     onboard_elsewhere = sum(c.load for c in fleet if c is not cursor)
     total_deficit = sum(max(0, v) for v in book.deficit.values()) - onboard_elsewhere
+    # 各站在本次规划中已被取走的量：满站腾位只腾“预计溢出”那部分
+    picked: dict[str, int] = {}
+    for c in fleet:
+        for stop in c.stops:
+            if stop["action"] == PICKUP:
+                picked[stop["station_id"]] = picked.get(stop["station_id"], 0) + stop["quantity"]
     best = None
     for sid in sorted(book.capacity):
         eta = planner.eta(cursor, sid)
@@ -340,15 +442,19 @@ def _next_stop(planner: Planner, cursor: VehicleCursor, fleet: list[VehicleCurso
         options = []
         if cursor.load > 0 and book.deficit.get(sid, 0) > 0:
             q = min(book.deficit[sid], cursor.load, book.dropoff_limit(sid, eta))
-            options.append((q, DROPOFF, DEFICIT))
-        if cursor.load < cursor.capacity and book.surplus.get(sid, 0) > 0 and total_deficit > cursor.load:
-            q = min(book.surplus[sid], cursor.capacity - cursor.load, book.pickup_limit(sid, eta),
-                    total_deficit - cursor.load)
-            options.append((q, PICKUP, SURPLUS))
-        for q, action, reason in options:
+            options.append((q, DROPOFF, DEFICIT, eta))
+        free = cursor.capacity - cursor.load
+        if free > 0 and book.surplus.get(sid, 0) > 0:
+            # 取车有两个目的：给缺口站供车（不超过还没送出的缺口），或给预计满站的站腾位（不超过溢出量）
+            want = max(total_deficit - cursor.load, book.overflow.get(sid, 0) - picked.get(sid, 0))
+            if want > 0:
+                ready, q = planner.staging_time(cursor, sid, min(want, free), eta)
+                options.append((q, PICKUP, SURPLUS, ready))
+        for q, action, reason, ready in options:
             if q <= 0:
                 continue
-            cost = (eta - cursor.time_sec) + handling_sec(q, planner.handling, planner.step) + planner.step
+            # 候车的等待也占用车辆时间，计入代价
+            cost = (ready - cursor.time_sec) + handling_sec(q, planner.handling, planner.step) + planner.step
             key = (-q / cost, eta, sid, action)
             if best is None or key < best[0]:
                 best = (key, (sid, action, q, reason))
@@ -359,17 +465,19 @@ def _next_stop(planner: Planner, cursor: VehicleCursor, fleet: list[VehicleCurso
 
 # 权重：缺口未补每辆 100；满站未腾每辆 W_OVERFLOW（可调）；晚到每辆·分钟 1；行驶每车·分钟 1；末尾带载每辆 100
 W_UNMET, W_LATE, W_TRAVEL, W_END_LOAD = 100.0, 1.0, 1.0, 100.0
+W_WAIT = 0.5        # 候车每分钟：车被占用但不行驶，按行驶时间的一半计
 W_OVERFLOW = 20.0   # 校园满站可在站旁停放，影响小于借不到车（组内判断）；可用 params["overflow_weight"] 调整
 
 
 def plan_cost(book: StationBook, routes: list[Mapping[str, Any]]) -> dict[str, float]:
     """所有方法共用的评价口径。book 为规划结束后的账本（余量已扣除）。"""
     picked: dict[str, int] = {}
-    late = travel = end_load = 0.0
+    late = travel = wait = end_load = 0.0
     for route in routes:
         prev = route["start_sec"]
         for stop in route["stops"]:
             travel += stop["eta_sec"] - prev
+            wait += stop.get("wait_sec", 0)
             prev = stop["depart_sec"]
             late += stop["quantity"] * stop["late_sec"]
             if stop["action"] == PICKUP:
@@ -378,8 +486,8 @@ def plan_cost(book: StationBook, routes: list[Mapping[str, Any]]) -> dict[str, f
     unmet_deficit = sum(max(0, q) for q in book.deficit.values())
     unmet_overflow = sum(max(0, o - picked.get(sid, 0)) for sid, o in book.overflow.items())
     unmet = unmet_deficit + unmet_overflow
-    total = W_UNMET * unmet_deficit + book.overflow_weight * unmet_overflow + W_LATE * late / 60 + W_TRAVEL * travel / 60 + W_END_LOAD * end_load
-    return {"total": total, "unmet": unmet, "unmet_shortage": unmet_deficit, "unmet_overflow": unmet_overflow, "late_bike_min": late / 60, "travel_min": travel / 60,
+    total = W_UNMET * unmet_deficit + book.overflow_weight * unmet_overflow + W_LATE * late / 60 + W_TRAVEL * travel / 60 + W_WAIT * wait / 60 + W_END_LOAD * end_load
+    return {"total": total, "unmet": unmet, "unmet_shortage": unmet_deficit, "unmet_overflow": unmet_overflow, "late_bike_min": late / 60, "travel_min": travel / 60, "wait_min": wait / 60,
             "end_load": end_load}
 
 
@@ -405,7 +513,8 @@ def check_routes(routes: list[Mapping[str, Any]], oracle: RouteOracle, capacity:
                 problems.append(f"{vid}: {station}->{sid} 不可达")
                 break
             eta = time_sec + travel
-            depart = eta + handling_sec(q, handling_per_bike, oracle.step)
+            ready = max(eta, stop.get("ready_sec", eta))
+            depart = ready + handling_sec(q, handling_per_bike, oracle.step)
             if (stop["eta_sec"], stop["depart_sec"]) != (eta, depart):
                 problems.append(f"{vid}#{stop['seq']}: 时刻 {stop['eta_sec']}/{stop['depart_sec']} 应为 {eta}/{depart}")
             if q <= 0:

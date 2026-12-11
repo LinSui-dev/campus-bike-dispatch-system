@@ -240,3 +240,33 @@ def test_replan_during_loading_keeps_current_service_and_delivers_future_cargo()
     f.advance(30)
     assert s['s1']['stock']==6 and s['s2']['stock']==0 and s['s3']['stock']==14
     assert v['cargo']==0 and v['status']=='idle'
+
+
+def test_staged_pickup_waits_at_station_then_loads_arrived_bikes():
+    """候车装车：not_before_sec 之前到站只等候；取车量可以超过派单时的库存（取届时停进来的车）。"""
+    f,s=executor(stocks=(10,0,3,0),capacity=10,count=1)
+    plan={'id':'stage','stops':[{'station_id':'s3','action':'pickup','quantity':8,'not_before_sec':100},
+                                stop('s4','dropoff',8)]}
+    f.submit('stage',[plan])
+    f.advance(40)
+    v=f.vehicles['v1']
+    assert v['status']=='staged' and v['station_id']=='s3' and v['due_sec']==100
+    assert f.snapshot()['planning_claims']['staged_pickup']=={'s3':8}
+    assert f.snapshot()['planning_claims']['pickup']=={}
+    s['s3']['stock']=12            # 上课前的到站高峰：车陆续停进来
+    f.advance(99)
+    assert v['status']=='staged' and v['cargo']==0
+    f.advance(200)
+    route=f.routes['stage']
+    assert route['stops'][0]['actual_quantity']==8 and s['s3']['stock']==4
+    assert route['status']=='completed' and s['s4']['stock']==8
+
+
+def test_staged_pickup_field_validated():
+    f,_=executor()
+    with pytest.raises(DomainError):
+        f.submit('bad',[{'id':'bad','stops':[stop('s1','pickup',2),
+                                             {'station_id':'s2','action':'dropoff','quantity':2,'not_before_sec':5}]}])
+    with pytest.raises(DomainError):
+        f.submit('bad2',[{'id':'bad2','stops':[{'station_id':'s1','action':'pickup','quantity':30,'not_before_sec':5},
+                                               stop('s2','dropoff',30)]}])

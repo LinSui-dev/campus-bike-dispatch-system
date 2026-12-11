@@ -56,7 +56,8 @@ class RoutingProblem:
 
     def _fresh(self) -> tuple[Planner, list[VehicleCursor]]:
         p = self.planner
-        planner = Planner(p.oracle, p.book.clone(), p.now, p.window_end, p.handling, p.pickup_budget)
+        planner = Planner(p.oracle, p.book.clone(), p.now, p.window_end, p.handling, p.pickup_budget,
+                          p.staging_max_wait)
         return planner, [copy.deepcopy(v) for v in self.vehicles]
 
     def evaluate(self, solution: Solution) -> Evaluation:

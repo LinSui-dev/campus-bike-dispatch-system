@@ -161,6 +161,7 @@ class NetworkService:
                     start=start, polyline=road.section(low, high),
                 )
         self._route_cache: dict[tuple[str, str], tuple[float, tuple[Point, ...]]] = {}
+        self._closure_cache: dict[tuple[str, str, frozenset[str]], object] = {}
 
     def _map_point(self, x: Any, y: Any) -> Point:
         point = _number(x), _number(y)
@@ -248,8 +249,19 @@ class NetworkService:
         unknown = closed_edge_ids.difference(self._roads)
         if unknown:
             raise ValueError(f"Unknown closed road edges: {sorted(unknown)}")
-        graph = nx.subgraph_view(self._graph, filter_edge=lambda _a, _b, key: key not in closed_edge_ids)
-        distance, polyline = self._shortest(source_id, destination_id, graph)
+        # 同一封路状态下的路径会被预测和路线规划反复查询：按 (起点, 终点, 封闭路段) 缓存
+        key = (source_id, destination_id, closed_edge_ids)
+        cached = self._closure_cache.get(key)
+        if cached is None:
+            graph = nx.subgraph_view(self._graph, filter_edge=lambda _a, _b, k: k not in closed_edge_ids)
+            try:
+                cached = self._shortest(source_id, destination_id, graph)
+            except NetworkError as exc:
+                cached = exc
+            self._closure_cache[key] = cached
+        if isinstance(cached, NetworkError):
+            raise NetworkError(cached.code, str(cached))
+        distance, polyline = cached
         return {"distance_m": distance, "polyline": [list(point) for point in polyline]}
 
     def _shortest(
