@@ -38,7 +38,17 @@ const bounds = () => L.latLngBounds([0, 0], [props.height, props.width])
 const stationById = computed(() => new Map(props.stations.map(s => [s.id, s])))
 const closed = computed(() => new Set(props.events.filter(e => e.status === 'active').flatMap(e => e.closed_edge_ids)))
 
-function fit() { map.fitBounds(bounds(), { padding: [8, 8], animate: false }) }
+/** 底图刚好铺满容器的缩放级别（再缩小就会露出底图外的空白）。 */
+const coverZoom = () => map.getBoundsZoom(bounds(), true)
+/** 最小缩放 = 铺满；视野始终限制在底图范围内。 */
+function applyLimits() {
+  const z = coverZoom()
+  map.setMinZoom(z)
+  if (map.getZoom() < z) map.setZoom(z, { animate: false })
+  map.panInsideBounds(bounds(), { animate: false })
+}
+/** 复位：铺满容器并居中。 */
+function fit() { map.setView(bounds().getCenter(), coverZoom(), { animate: false }) }
 
 function drawRoads() {
   roadLayer.clearLayers()
@@ -185,7 +195,11 @@ function drawEvents() {
 }
 
 onMounted(() => {
-  map = L.map(el.value!, { crs: L.CRS.Simple, minZoom: -4, maxZoom: 2, zoomSnap: 0.25, attributionControl: false, zoomControl: true })
+  map = L.map(el.value!, {
+    crs: L.CRS.Simple, minZoom: -4, maxZoom: 2, zoomSnap: 0.25, attributionControl: false, zoomControl: true,
+    // 地图铺满版面：拖动和缩放都不能越过底图边缘
+    maxBounds: bounds(), maxBoundsViscosity: 1, bounceAtZoomLimits: false, inertia: false,
+  })
   const asset = (file: string) => new URL(file, new URL(props.imageUrl, location.href)).href
   const base = props.profile === 'campus' ? asset('campus-map.svg') : props.imageUrl
   L.imageOverlay(base, bounds(), { className: 'map-base' }).addTo(map)
@@ -204,11 +218,12 @@ onMounted(() => {
   let touched = false
   el.value!.addEventListener('mousedown', () => { touched = true })
   el.value!.addEventListener('wheel', () => { touched = true }, { passive: true })
-  map.setView(bounds().getCenter(), -3)
+  fit()
   drawRoads(); drawEvents(); drawRoutes(); drawStations(); drawVehicles(); drawHeat()
   observer = new ResizeObserver(() => {
     if (!el.value?.clientWidth || !el.value.clientHeight) return
     map.invalidateSize({ animate: false })
+    applyLimits()
     if (!touched) fit()
   })
   observer.observe(el.value!)
@@ -229,7 +244,7 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
     <div class="map-tools">
       <label v-if="!editing"><input v-model="showRoutes" type="checkbox" />调度路线</label>
       <label><input v-model="showRoads" type="checkbox" />道路</label>
-      <button class="ghost" @click="fit">全图</button>
+      <button class="ghost" title="铺满并居中" @click="fit">复位</button>
     </div>
     <div v-if="editing" class="map-legend">
       <span v-for="(c, z) in ZONE_COLORS" :key="z"><i :style="{ background: c }" />{{ z }}</span>
