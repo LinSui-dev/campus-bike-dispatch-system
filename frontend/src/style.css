@@ -112,7 +112,9 @@ small { color: var(--muted); }
 .event.active { background: var(--warn); color: #fff; font-weight: 600; box-shadow: none; }
 .event.active small { color: #fff; opacity: .85; }
 
-.map-box { position: relative; flex: 1; min-height: 300px; border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); background: var(--soft-2); }
+.map-area { flex: 1; min-height: 300px; min-width: 0; container-type: size; display: grid; place-items: center; }
+/* 地图框保持底图长宽比（--ar），取能放进 .map-area 的最大尺寸 */
+.map-box { position: relative; width: min(100cqw, calc(100cqh * var(--ar))); aspect-ratio: var(--ar); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); background: var(--soft-2); }
 .map { position: absolute; inset: 0; background: #eef2f6; }
 .map-tools, .map-legend {
   position: absolute; z-index: 500; background: rgba(255, 255, 255, .9); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
@@ -208,7 +210,8 @@ table.compact td:first-child { white-space: normal; min-width: 84px; }
 @media (max-width: 1000px) {
   .sim-page { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
   .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .map-box { min-height: 460px; }
+  .map-area { container-type: normal; min-height: 0; display: block; }
+  .map-area .map-box { width: 100%; }
   .side-body { max-height: none; }
   .stations-page { grid-template-columns: 1fr; height: auto; }
 }

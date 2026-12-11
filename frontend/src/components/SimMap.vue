@@ -47,8 +47,13 @@ function applyLimits() {
   if (map.getZoom() < z) map.setZoom(z, { animate: false })
   map.panInsideBounds(bounds(), { animate: false })
 }
-/** 复位：铺满容器并居中。 */
-function fit() { map.setView(bounds().getCenter(), coverZoom(), { animate: false }) }
+/** 全图：地图框与底图同比例，铺满即完整显示整张底图。 */
+function fit() {
+  map.invalidateSize({ animate: false })     // Leaflet 缓存容器尺寸：先刷新，否则按旧尺寸计算会裁掉边缘
+  const z = coverZoom()
+  map.setMinZoom(z)
+  map.setView(bounds().getCenter(), z, { animate: false })
+}
 
 function drawRoads() {
   roadLayer.clearLayers()
@@ -196,7 +201,7 @@ function drawEvents() {
 
 onMounted(() => {
   map = L.map(el.value!, {
-    crs: L.CRS.Simple, minZoom: -4, maxZoom: 2, zoomSnap: 0.25, attributionControl: false, zoomControl: true,
+    crs: L.CRS.Simple, minZoom: -4, maxZoom: 2, zoomSnap: 0, zoomDelta: 0.5, attributionControl: false, zoomControl: true,
     // 地图铺满版面：拖动和缩放都不能越过底图边缘
     maxBounds: bounds(), maxBoundsViscosity: 1, bounceAtZoomLimits: false, inertia: false,
   })
@@ -238,13 +243,15 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
 </script>
 
 <template>
+  <!-- 外层占满可用空间；地图框按底图长宽比取最大尺寸居中，正常状态下整张底图完整显示 -->
+  <div class="map-area" :style="{ '--ar': `${width} / ${height}` }">
   <div class="map-box">
     <div ref="el" class="map" />
     <slot />
     <div class="map-tools">
       <label v-if="!editing"><input v-model="showRoutes" type="checkbox" />调度路线</label>
       <label><input v-model="showRoads" type="checkbox" />道路</label>
-      <button class="ghost" title="铺满并居中" @click="fit">复位</button>
+      <button class="ghost" title="显示整张地图" @click="fit">全图</button>
     </div>
     <div v-if="editing" class="map-legend">
       <span v-for="(c, z) in ZONE_COLORS" :key="z"><i :style="{ background: c }" />{{ z }}</span>
@@ -266,5 +273,6 @@ onBeforeUnmount(() => { observer?.disconnect(); map?.remove() })
       <span><i style="background:#7c3aed" />满站</span>
       <span><i class="line" />封路</span><span><i class="ring" />活动范围</span>
     </div>
+  </div>
   </div>
 </template>
